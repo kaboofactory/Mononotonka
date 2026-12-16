@@ -257,8 +257,7 @@ namespace Mononotonka
             Items.Clear();
             CursorIndex = 0;
             ScrollOffset = 0;
-            IsDecided = false;
-            IsCancelled = false;
+            ResetResult();
         }
 
         /// <summary>
@@ -275,14 +274,27 @@ namespace Mononotonka
             return null;
         }
 
+        /// <summary>カーソル位置を維持したまま前の決定・キャンセル結果を破棄します。</summary>
+        internal void ResetResult()
+        {
+            IsDecided = false;
+            IsCancelled = false;
+        }
+
         /// <summary>
         /// 外部からの入力制御を行い、カーソル移動や決定/キャンセル処理を実行します。
         /// </summary>
         /// <param name="type">入力の種類</param>
         public void Control(InputType type)
         {
-            IsDecided = false;
-            IsCancelled = false;
+            ResetResult();
+
+            // 項目がなくてもメニューを閉じられるよう、選択位置を調べる前に処理します。
+            if (type == InputType.Cancel)
+            {
+                IsCancelled = true;
+                return;
+            }
 
             // 移動可能な最大インデックスを取得（アイテム数、またはグリッドのマス数）
             int maxIndex = GetMaxIndex();
@@ -367,10 +379,6 @@ namespace Mononotonka
                         // アイテムがない場所（空白）を選択した場合も決定とする
                         IsDecided = true;
                     }
-                    break;
-
-                case InputType.Cancel:
-                    IsCancelled = true;
                     break;
             }
 
@@ -505,7 +513,7 @@ namespace Mononotonka
                     // カーソルアイコン描画
                     if (!string.IsNullOrEmpty(CursorIcon))
                     {
-                        var iconTex = Ton.Gra.LoadTexture(CursorIcon, CursorIcon);
+                        var iconTex = Ton.Gra.GetOrLoadTexture(CursorIcon);
                         if (iconTex != null)
                         {
                             // アイテムの左側に配置
@@ -717,7 +725,7 @@ namespace Mononotonka
             if (string.IsNullOrEmpty(iconName)) return;
 
             // テクスチャ読み込み（キャッシュ利用）
-            var tex = Ton.Gra.LoadTexture(iconName, iconName);
+            var tex = Ton.Gra.GetOrLoadTexture(iconName);
             if (tex == null) return;
             
             // 中央配置デフォルト

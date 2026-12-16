@@ -262,7 +262,11 @@ namespace Mononotonka
                 Ton.Data.BeforeSave();
 
                 // Ton.Data (TonGameData) を直接保存
-                Ton.Storage.Save(filename, Ton.Data);
+                if (!Ton.Storage.TrySave(filename, Ton.Data))
+                {
+                    ShowFeedback("Save Failed");
+                    return;
+                }
                 
                 ShowFeedback("Saved Successfully!"); // 成功メッセージ表示
                 Ton.Sound.PlaySE("save");
@@ -322,8 +326,10 @@ namespace Mononotonka
             {
                 string filename = "autosave.json";
                 Ton.Data.BeforeSave(); // 事前更新
-                Ton.Storage.Save(filename, Ton.Data);
-                Ton.Log.Info("AutoSave executed.");
+                if (Ton.Storage.TrySave(filename, Ton.Data))
+                {
+                    Ton.Log.Info("AutoSave executed.");
+                }
             }
             catch(Exception ex)
             {
@@ -359,8 +365,8 @@ namespace Mononotonka
         {
             if (!_isOpen) return;
 
-            int w = Ton.Game.VirtualWidth;
-            int h = Ton.Game.VirtualHeight;
+            int w = Ton.Gra.CurrentTargetWidth;
+            int h = Ton.Gra.CurrentTargetHeight;
 
             // 背景オーバーレイ（画面を少し暗くする）
             Ton.Gra.FillRect(10, 10, w - 20, h - 20, new Color(0, 0, 0, 180));

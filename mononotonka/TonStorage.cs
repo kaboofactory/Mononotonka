@@ -39,17 +39,41 @@ namespace Mononotonka
         /// <param name="data">保存するデータオブジェクト</param>
         public void Save<T>(string fileName, T data)
         {
+            TrySave(fileName, data);
+        }
+
+        /// <summary>
+        /// 同じディレクトリの一時ファイルにJSONを書き込み、完了後に保存先を置き換えます。
+        /// </summary>
+        /// <returns>保存が完了した場合のみ true。失敗時はエラーを記録します。</returns>
+        public bool TrySave<T>(string fileName, T data)
+        {
+            string pending = null;
             try
             {
-                string json = JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true });
-                string path = Path.Combine(_saveDir, fileName);
-                File.WriteAllText(path, json);
-                Ton.Log.Info($"Saved data to {fileName}");
+                string path = Path.GetFullPath(Path.Combine(_saveDir, fileName));
+                string temp = Path.Combine(Path.GetDirectoryName(path), Path.GetRandomFileName());
+                using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    // 自分で作成できたファイルだけを失敗時の削除対象にします。
+                    pending = temp;
+                    JsonSerializer.Serialize(stream, data, new JsonSerializerOptions { WriteIndented = true });
+                    stream.Flush(true);
+                }
+                File.Move(temp, path, overwrite: true);
             }
             catch (Exception ex)
             {
                 Ton.Log.Error($"Failed to save {fileName}: {ex.Message}");
+                if (pending != null)
+                {
+                    try { File.Delete(pending); }
+                    catch (Exception cleanup) { Ton.Log.Error($"Failed to clean up {pending}: {cleanup.Message}"); }
+                }
+                return false;
             }
+            Ton.Log.Info($"Saved data to {fileName}");
+            return true;
         }
 
         /// <summary>

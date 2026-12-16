@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -33,5 +33,22 @@
   <Target Name="RestoreDotnetTools" BeforeTargets="CollectPackageReferences">
     <Message Text="Restoring dotnet tools (this might take a while depending on your internet speed and should only happen upon building your project for the first time, or after upgrading MonoGame, or clearing your nuget cache)" Importance="High" />
     <Exec Command="dotnet tool restore" />
+  </Target>
+
+  <PropertyGroup>
+    <TonLocalizationDirectory Condition="'$(TonLocalizationDirectory)' == ''">$(MSBuildProjectDirectory)/assets/data/localization</TonLocalizationDirectory>
+    <TonBaseCharacterJson Condition="'$(TonBaseCharacterJson)' == ''">$(MSBuildProjectDirectory)/font/base-characters.json</TonBaseCharacterJson>
+    <TonDefaultFontTemplate Condition="'$(TonDefaultFontTemplate)' == ''">$(MSBuildProjectDirectory)/font/default.spritefont.template</TonDefaultFontTemplate>
+    <DisableFastUpToDateCheck Condition="Exists('$(TonLocalizationDirectory)') or Exists('$(TonBaseCharacterJson)')">true</DisableFastUpToDateCheck>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="tools/FontSpriteFontGenerator/**/*.cs" />
+  </ItemGroup>
+
+  <Target Name="GenerateTonLocalizationSpriteFont"
+          BeforeTargets="RunContentBuilder"
+          Condition="'$(DesignTimeBuild)' != 'true' and (Exists('$(TonLocalizationDirectory)') or Exists('$(TonBaseCharacterJson)'))">
+    <Exec StdOutEncoding="utf-8" StdErrEncoding="utf-8" Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/tools/FontSpriteFontGenerator/FontSpriteFontGenerator.csproj&quot; --configuration &quot;$(Configuration)&quot; --no-launch-profile -- &quot;$(TonLocalizationDirectory)&quot; &quot;$(MSBuildProjectDirectory)/font/default.spritefont&quot; &quot;$(TonLocalizationFontName)&quot; &quot;$(TonBaseCharacterJson)&quot; &quot;$(TonDefaultFontTemplate)&quot;" />
   </Target>
 </Project>

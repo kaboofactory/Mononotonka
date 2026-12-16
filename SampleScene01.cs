@@ -94,15 +94,6 @@ namespace Mononotonka
                 anim2.Reset();
             }
 
-            // Aボタン押下時間更新
-            if(Ton.Input.GetPressedDuration("A") > 1.0f)
-            {
-                // Aボタンを1秒以上押していたら次のシーンへ移動(フェードアウト・フェードイン時間を指定可能)
-                Ton.Scene.Change(new SampleScene02(), 0.5f, 0.2f, Color.White);
-
-                // 押下時間クリア(次のシーンに影響を与えないように)
-                Ton.Input.ClearPressedDuration("A");
-            }
         }
 
         public void Draw()
@@ -234,8 +225,6 @@ namespace Mononotonka
                 , Ton.Game.IsFullScreen, Ton.Game.VirtualWidth, Ton.Game.VirtualHeight);
             Ton.Gra.DrawText(str, 10, Ton.Game.VirtualHeight - 30, 0.6f);
 
-            // 次のシーンへ
-            Ton.Gra.DrawText("Hold the A button (Next Scene)", 700 - (int)(Ton.Input.GetPressedDuration("A") * 400.0f), 160, 0.6f + (float)Ton.Input.GetPressedDuration("A"));
         }
 
         // ボタンの描画

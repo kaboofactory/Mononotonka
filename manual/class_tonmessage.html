@@ -49,7 +49,7 @@
         </div>
         <div class="card">
             <div class="method-sig">bool IsBusy()</div>
-            <p>テキスト送り中、または入力待ち状態かどうかを返します。</p>
+            <p><code>Show</code> 直後からメッセージを閉じるまで <code>true</code> です。文字送りが終わったか、入力待ちかを区別したい場合は、下記の状態取得APIを使います。</p>
         </div>
         <div class="card">
             <div class="method-sig">void SetTextStyle(float scale, float lineSpacing, float kerningOffset = 0f)</div>
@@ -82,8 +82,8 @@
             <ul>
                 <li><code>MessageVerticalOverflowMode.Ignore</code>: はみ出してもそのまま下へ描画します。</li>
                 <li><code>MessageVerticalOverflowMode.ForceNext</code>: 強制的に入力待ち状態へ入り、ページ送りを待ちます。</li>
-                <li><code>MessageVerticalOverflowMode.ForceAutoNext</code>: 強制的に時間指定付き入力待ち状態へ入り、自動でページ送りします。</li>
-                <li><code>autoNextWaitMs</code> が <code>0</code> の場合は自動送りを行わず、実質的に <code>ForceNext</code> 相当の待機になります。</li>
+                <li><code>MessageVerticalOverflowMode.ForceAutoNext</code>: <code>[input:disable]</code> 中も指定時間後に自動でページを送ります。</li>
+                <li><code>autoNextWaitMs</code> が <code>0</code>（省略時）の場合、次の <code>Update</code> でページを送ります。手動で送る場合は <code>ForceNext</code> を指定してください。明示した <code>[next]</code> や文末の入力待ちは自動では進みません。</li>
             </ul>
         </div>
         <div class="card">
@@ -103,14 +103,8 @@
         </div>
         <div class="card">
             <div class="method-sig">bool UpdateLipSync(float holdSeconds)</div>
-            <p>口パク用の内部タイマーを更新し、「現在口を開いていてよいか」を返します。毎フレーム呼び出してください。</p>
-            <ul>
-                <li><code>holdSeconds</code>: 文字が表示されたあと、口を開いたまま維持する秒数です。</li>
-                <li>そのフレームで実際に表示文字が増えた場合だけ、内部タイマーが更新されます。</li>
-                <li>追加表示された文字が半角スペース <code>' '</code> または全角スペース <code>'　'</code> の場合は、内部タイマーを 0 にして口を閉じます。</li>
-                <li><code>[wait:1000]</code> や <code>[next:1000]</code> など、表示文字数に影響しないタグだけが進んだフレームではタイマーは延長されません。一定時間後に自然に口が閉じます。</li>
-                <li>戻り値が <code>true</code> の間は口を開いてよく、<code>false</code> のときは閉じる想定です。</li>
-            </ul>
+            <p><code>Update</code> の後に毎フレーム呼びます。文字送り速度に関係なく、<code>holdSeconds</code> 秒ずつ口を開く／閉じるを切り替えます。<code>true</code> で開口、<code>false</code> で閉口です。</p>
+            <p>半角・全角スペース、タグによる待機、ページ待ち、NO WAITによる即時表示中は口を閉じます。</p>
         </div>
         <div class="card">
             <div class="method-sig">void SetVariable(string key, string value)</div>
@@ -245,6 +239,15 @@ if (Ton.Input.IsJustPressed("A"))
 {
     Ton.Msg.Next();
 }</code></pre>
+        <h2>表示状態・即時表示・言語別改行</h2>
+        <div class="card">
+            <ul>
+                <li><code>IsRevealing()</code> は現ページの処理中に <code>true</code>（明示的な <code>[wait]</code> の待機も含む）。</li>
+                <li><code>IsWaitingForInput()</code> はプレイヤーの入力で進めるページ待ちに <code>true</code>（自動送り待ちと入力無効時を除く）。入力待ちアイコンもこのときだけ点滅します。</li>
+                <li><code>SetNoWait(true)</code> は文字送りの間隔をなくし、文字をすぐ表示します。<code>[wait]</code>、<code>[next]</code>、イベントなどスクリプトの制御は残ります。通常の文字送りへ戻すには <code>SetNoWait(false)</code>。</li>
+            </ul>
+            <p>翻訳文は選ばれたフォントで幅を計測して折り返します。<code>Show</code> の前に <code>SetTextLocale("zh-Hant")</code> などで言語を指定してください。訳文に明示的な改行が必要なら <code>\n</code>、全言語で有効な <code>[br]</code>、または <code>[br:zh-Hans]</code>・<code>[br:zh-Hant]</code>・<code>[br:ja]</code>・<code>[br:default]</code> を使えます。</p>
+        </div>
     </div>
 </body>
 

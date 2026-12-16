@@ -31,7 +31,9 @@ namespace Mononotonka
         {
             public ContentManager Manager;
             public double LastUsed;
-            public List<string> ResourceNames = new List<string>(); // このグループに属するリソース名のリスト
+            // 同じ登録名のSEとBGMが別グループに所属できるよう、種別ごとに管理します。
+            public List<string> SeNames = new List<string>();
+            public List<string> BgmNames = new List<string>();
 
             public ContentGroup(IServiceProvider serviceProvider, string rootDirectory)
             {
@@ -588,7 +590,7 @@ namespace Mononotonka
                 
                 // グループに属するリソースの解放処理
                 // SEのインスタンス停止
-                foreach (var resName in group.ResourceNames)
+                foreach (var resName in group.SeNames)
                 {
                     if (_seResources.ContainsKey(resName))
                     {
@@ -600,12 +602,12 @@ namespace Mononotonka
                         _totalSoundMemory -= res.Size;
                         _seResources.Remove(resName);
                     }
-                    else if (_bgmResources.ContainsKey(resName))
-                    {
-                        // 再生中なら止める
-                        if (_currentBgmName == resName) StopBGM(0);
-                        _bgmResources.Remove(resName);
-                    }
+                }
+                foreach (var resName in group.BgmNames)
+                {
+                    // 再生中なら止める
+                    if (_bgmResources.Comparer.Equals(_currentBgmName, resName)) StopBGM(0);
+                    _bgmResources.Remove(resName);
                 }
 
                 // ContentManagerのアンロードと破棄
@@ -635,7 +637,7 @@ namespace Mononotonka
                 var group = _contentGroups[key];
                 
                 // ... SE Instance Stop ...
-                foreach (var resName in group.ResourceNames) {
+                foreach (var resName in group.SeNames) {
                      if (_seResources.ContainsKey(resName)) {
                          var res = _seResources[resName];
                          if (res.Instances != null) foreach(var i in res.Instances) { i.Stop(); i.Dispose(); }
@@ -688,7 +690,7 @@ namespace Mononotonka
                       BaseVolume = baseVolume
                   };
                   _seResources[name] = info;
-                  group.ResourceNames.Add(name);
+                  group.SeNames.Add(name);
                   
                   _totalSoundMemory += size;
                   if (_totalSoundMemory > _maxSoundMemory) _maxSoundMemory = _totalSoundMemory;
@@ -721,7 +723,7 @@ namespace Mononotonka
                      BaseVolume = baseVolume
                  };
                  _bgmResources[name] = info;
-                 group.ResourceNames.Add(name);
+                 group.BgmNames.Add(name);
 
                  Ton.Log.Info($"[MEM] Loaded BGM: {path} (Group: {contentId})");
 

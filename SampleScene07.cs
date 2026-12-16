@@ -11,9 +11,6 @@ namespace Mononotonka
     /// </summary>
     public class SampleScene07 : IScene
     {
-        // Aボタン押下時間
-        float fHoldAButton = 0.0f;
-
         // パーティクルクラス
 
         private string _infoText = "Click Left/Right Mouse Button to emit particles.";
@@ -79,23 +76,8 @@ namespace Mononotonka
 
         public void Update(GameTime gameTime)
         {
-            // Aボタン押下時間更新
-            if (Ton.Input.IsPressed("A"))
-            {
-                fHoldAButton += (float)gameTime.ElapsedGameTime.TotalSeconds;
-                if (fHoldAButton >= 1.0f)
-                {
-                    // Aボタンを1秒以上押していたら次のシーンへ移動(フェードアウト・フェードイン時間を指定可能)
-                    Ton.Scene.Change(new SampleScene08(), 0.5f, 0.5f, Color.Lime);
-                }
-            }
-            else
-            {
-                fHoldAButton = 0.0f;
-            }
-
             // マウス入力取得
-            var mouseState = Mouse.GetState();
+            var mouseState = Ton.Input.GetMousePosition();
 
             // 左クリックで爆発
             if (Ton.Input.IsMouseJustPressed(MouseButton.Left))
@@ -125,12 +107,10 @@ namespace Mononotonka
             // 説明テキスト
             Ton.Gra.DrawText("Seven Scene: TonParticle Test (Use Mouse)", 20, 10, Color.White, 0.8f);
             Ton.Gra.DrawText(_infoText, 20, 60, Color.Gray, 0.8f);
-            Ton.Gra.DrawText("[L-Click] Explosion (Heart)   [R-Click] Spark (Item)   [Space/A] Go to Menu Test", 20, 680, Color.Cyan, 0.5f);
+            Ton.Gra.DrawText("[L-Click] Explosion (Heart)   [R-Click] Spark (Item)", 20, 680, Color.Cyan, 0.5f);
 
             // パーティクル描画はTon.Instance.Drawで行われるため不要
 
-            // 次のシーンへ
-            Ton.Gra.DrawText("Hold the A button (Next Scene)", 700 - (int)(fHoldAButton * 400.0f), 160, 0.6f + (fHoldAButton));
         }
     }
 }

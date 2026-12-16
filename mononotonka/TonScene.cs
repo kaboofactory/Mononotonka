@@ -23,6 +23,7 @@ namespace Mononotonka
     {
         private IScene _currentScene;
         private IScene _nextScene;
+        private (IScene Scene, float Out, float In, Color Color)? _pendingChange;
         
         // 遷移用パラメータ
         private bool _isTransitioning = false;
@@ -56,7 +57,13 @@ namespace Mononotonka
         /// <param name="fadeColor">フェード色</param>
         public void Change(IScene nextScene, float durationOut = 0.0f, float durationIn = -1.0f, Color fadeColor = default)
         {
-            if (_isTransitioning) return; // 二重呼び出し防止
+            if (_isTransitioning)
+            {
+                // 旧シーンの連打は無視し、新シーンからの最初の要求だけを明転完了まで保存します。
+                if (!_fadingOut)
+                    _pendingChange ??= (nextScene, durationOut, durationIn, fadeColor);
+                return;
+            }
 
             if (fadeColor == default) fadeColor = Color.Black;
             _fadeColor = fadeColor;
@@ -98,10 +105,9 @@ namespace Mononotonka
                         _currentScene?.Terminate();
                         _currentScene = _nextScene;
                         _nextScene = null;
+                        _fadingOut = false; // Initialize 内の次の遷移要求も受け付けます。
                         _currentScene?.Initialize();
                         
-                        // フェードイン開始
-                        _fadingOut = false;
                         _fadeTimer = 0f;
                     }
                 }
@@ -112,6 +118,11 @@ namespace Mononotonka
                     {
                         _isTransitioning = false;
                         _fadeTimer = 0f;
+                        if (_pendingChange is { } request)
+                        {
+                            _pendingChange = null;
+                            Change(request.Scene, request.Out, request.In, request.Color);
+                        }
                     }
                 }
             }
@@ -149,7 +160,7 @@ namespace Mononotonka
                 if (alpha > 0)
                 {
                     // 画面全体を矩形で覆う
-                    Ton.Gra.FillRect(0, 0, Ton.Game.VirtualWidth, Ton.Game.VirtualHeight, _fadeColor * alpha);
+                    Ton.Gra.FillRect(0, 0, Ton.Gra.CurrentTargetWidth, Ton.Gra.CurrentTargetHeight, _fadeColor * alpha);
                 }
             }
         }

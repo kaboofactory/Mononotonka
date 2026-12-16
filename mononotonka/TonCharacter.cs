@@ -352,7 +352,7 @@ namespace Mononotonka
             {
                 // 既定値の場合、画面端に設定
                 minX = 0;
-                maxX = Ton.Game.VirtualWidth;
+                maxX = Ton.Gra.CurrentTargetWidth;
             }
 
             if (!_agents.ContainsKey(id))

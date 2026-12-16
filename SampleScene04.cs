@@ -13,9 +13,6 @@ namespace Mononotonka
     public class SampleScene04 : IScene
     {
 
-        // Aボタン押下時間
-        float fHoldAButton = 0.0f;
-
         // キャラクター個別の状態管理用クラス
         private class CharacterState
         {
@@ -111,21 +108,6 @@ namespace Mononotonka
         public void Update(GameTime gameTime)
         {
             // TODO: ここに更新処理を記述
-
-            // Aボタン押下時間更新
-            if (Ton.Input.IsPressed("A"))
-            {
-                fHoldAButton += (float)gameTime.ElapsedGameTime.TotalSeconds;
-                if (fHoldAButton >= 1.0f)
-                {
-                    // Aボタンを1秒以上押していたら次のシーンへ移動(フェードアウト・フェードイン時間を指定可能)
-                    Ton.Scene.Change(new SampleScene05(), 0.5f, 0.5f, Color.Lime);
-                }
-            }
-            else
-            {
-                fHoldAButton = 0.0f;
-            }
 
             // キャラクターアニメーションの計算
             Ton.Character.Update(gameTime);
@@ -275,8 +257,6 @@ namespace Mononotonka
                 , Ton.Game.IsFullScreen, Ton.Game.VirtualWidth, Ton.Game.VirtualHeight);
             Ton.Gra.DrawText(str2, 10, Ton.Game.VirtualHeight - 30, 0.6f);
 
-            // 次のシーンへ
-            Ton.Gra.DrawText("Hold the A button (Next Scene)", 700 - (int)(fHoldAButton * 400.0f), 160, 0.6f + (fHoldAButton));
             
             // 座標取得テスト (Debug)
             // 全キャラの座標を表示すると画面が埋まるので代表してchara1を表示、もしくは簡易表示

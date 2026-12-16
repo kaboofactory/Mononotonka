@@ -177,7 +177,7 @@
         </div>
         <div class="card">
             <div class="method-sig">int GetMouseWheelDelta()</div>
-            <p>前フレームからのマウスホイール差分を取得します。</p>
+            <p>前フレームからのマウスホイール差分を取得します。画面外・非アクティブ中は <code>0</code> を返し、その間の差分は復帰後に持ち越しません。</p>
             <ul>
                 <li>上方向へ回した場合は正の値、下方向へ回した場合は負の値を返します。</li>
                 <li>ホイール入力がない場合は <code>0</code> を返します。</li>
@@ -186,7 +186,7 @@
         </div>
         <div class="card">
             <div class="method-sig">bool IsMousePressed(MouseButton button)</div>
-            <p>指定したマウスボタンが押されているか判定します。</p>
+            <p>ゲーム表示領域の内側から始まった押下だけを追跡します。押したまま外へ出ても、解放またはキャンセルまで継続します。</p>
             <ul>
                 <li><code>button</code>: MouseButton.Left, MouseButton.Right, MouseButton.Middle など</li>
             </ul>
@@ -200,7 +200,7 @@
         </div>
         <div class="card">
             <div class="method-sig">bool IsMouseJustReleased(MouseButton button)</div>
-            <p>指定したマウスボタンが「離された瞬間」かどうか判定します。</p>
+            <p>ゲーム表示領域の内側から始まった押下が解放された瞬間です。画面外の解放もドラッグ終了として通知しますが、クリック判定には使わないでください。</p>
             <ul>
                 <li><code>button</code>: MouseButton.Left, MouseButton.Right, MouseButton.Middle など</li>
             </ul>
@@ -294,6 +294,16 @@ Select,Space,Back
 L,Q,LeftShoulder
 R,W,RightShoulder</code></pre>
 
+        <h2>画面内から始まるマウス操作</h2>
+        <div class="card">
+            <ul>
+                <li><code>IsMouseInsideScreen()</code> はカーソルがゲーム表示領域（黒帯を除く）にある場合に <code>true</code>。<code>GetMousePosition()</code> は画面外も丸めず、同フレームの主仮想画面座標を返します。</li>
+                <li>画面外からの押下は、押したまま画面の中へ入り離しても通知しません。一度離し、内側で押し直す必要があります。</li>
+                <li>クリック候補は <code>IsMouseJustReleasedInside(button)</code> で判定し、移動距離や対象との当たり判定は各画面で判定してください。外に出てから内側へ戻り離した場合も、内側での解放になります。</li>
+                <li>ドラッグ中は <code>IsMouseJustReleased(button)</code> で終了。<code>IsMouseJustCanceled(button)</code> はフォーカスを失ったときの後始末用で、解放やクリックとは別です。復帰時に押したままでも操作を再開しません。設定・セーブ／ロード画面でシーンが中断された場合も、中断前に押していたボタンについて再開時に一度だけキャンセルを通知します。メニューでの解放はシーンのクリックにはなりません。</li>
+                <li>キーボード・ゲームパッドはカーソルの位置に左右されません。</li>
+            </ul>
+        </div>
     </div>
 </body>
 

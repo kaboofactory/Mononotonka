@@ -25,6 +25,7 @@ namespace Mononotonka
         private class ResourceInfo
         {
             public Texture2D Texture;
+            public string AssetPath; // エラー時の代替画像にも元のパスを保持します。
             public string ContentId; // 所属するContentGroup ID
             public long Size; // バイト数
             public bool IsManual; // 手動生成リソースかどうか（ContentManager管理外）
@@ -189,6 +190,29 @@ namespace Mononotonka
         private RenderTarget2D _tempScreen; // multiple filter ping-pong buff
         private Dictionary<string, RenderTarget2D> _renderTargets = new Dictionary<string, RenderTarget2D>(StringComparer.OrdinalIgnoreCase);
         private string _currentTargetName = null;
+        /// <summary>描画中の仮想画面名。主画面は null。</summary>
+        public string CurrentTargetName => _currentTargetName;
+
+        /// <summary>描画中の仮想画面の幅。実ウィンドウの幅ではありません。</summary>
+        public int CurrentTargetWidth => _currentTargetName == null ? Ton.Game.VirtualWidth : _renderTargets[_currentTargetName].Width;
+
+        /// <summary>描画中の仮想画面の高さ。</summary>
+        public int CurrentTargetHeight => _currentTargetName == null ? Ton.Game.VirtualHeight : _renderTargets[_currentTargetName].Height;
+
+        /// <summary>描画先を切り替えずに仮想画面の大きさを取得します。null は主画面、未登録なら false。</summary>
+        public bool TryGetRenderTargetSize(string targetName, out Point size)
+        {
+            if (targetName == null)
+            {
+                size = new Point(Ton.Game.VirtualWidth, Ton.Game.VirtualHeight);
+                return true;
+            }
+            size = Point.Zero;
+            if (!_renderTargets.TryGetValue(targetName, out var target) || target.IsDisposed) return false;
+            size = new Point(target.Width, target.Height);
+            return true;
+        }
+
         private string _pendingBackBufferBgName = null;
         private TonDrawParam _pendingBackBufferBgParam = null;
 
@@ -295,13 +319,19 @@ namespace Mononotonka
             return _contentGroups[contentId];
         }
 
-        // ヘルパー: LastUsed更新
-        private void UpdateLastUsed(string contentId, double totalSeconds)
+        /// <summary>
+        /// 指定した画像グループ全体の自動アンロードまでの残り時間をリセットします。
+        /// 画面でまだ使わない画像も、同じグループであれば保持されます。
+        /// </summary>
+        /// <param name="contentId">読み込み済みのコンテンツグループID</param>
+        /// <returns>該当するグループが存在する場合は true</returns>
+        public bool TouchContentGroup(string contentId)
         {
-             if (_contentGroups.ContainsKey(contentId))
-             {
-                 _contentGroups[contentId].LastUsed = totalSeconds;
-             }
+            if (contentId == null || !_contentGroups.TryGetValue(contentId, out var group))
+                return false;
+
+            group.LastUsed = _currentFrameTime;
+            return true;
         }
 
         /// <summary>
@@ -364,7 +394,7 @@ namespace Mononotonka
                List<string> removeGroups = new List<string>();
                foreach (var kvp in _contentGroups)
                {
-                   if (kvp.Key == "Default") continue; // Defaultは除外
+                   if (string.Equals(kvp.Key, "Default", StringComparison.OrdinalIgnoreCase)) continue; // Defaultは除外
                    
                    if (now - kvp.Value.LastUsed > _cacheTimeout)
                    {
@@ -408,25 +438,27 @@ namespace Mononotonka
         }
 
         /// <summary>
-        /// テクスチャを読み込みます。すでに読み込み済みの場合はキャッシュから返します。
-        /// </summary>
-        /// <param name="path">読み込む画像ファイルのパス</param>
-        /// <param name="name">登録名（キー）</param>
-        /// <param name="isPermanent">永続リソースかどうか</param>
-        /// <returns>読み込んだテクスチャ</returns>
-        /// <summary>
-        /// テクスチャを読み込みます。すでに読み込み済みの場合はキャッシュから返します。
+        /// テクスチャを読み込みます。同じ登録名・パス・グループの場合はキャッシュから返します。
         /// </summary>
         /// <param name="path">読み込む画像ファイルのパス</param>
         /// <param name="name">登録名（キー）</param>
         /// <param name="contentId">所属するコンテンツグループID</param>
         /// <returns>読み込んだテクスチャ</returns>
+        /// <exception cref="InvalidOperationException">登録名が別の画像、グループまたは仮想画面と重複しています。</exception>
         public Texture2D LoadTexture(string path, string name, string contentId = "Default")
         {
-            if (_resources.ContainsKey(name))
+            if (_renderTargets.ContainsKey(name))
+                throw new InvalidOperationException($"[Graphics] '{name}' is already a render target.");
+
+            if (_resources.TryGetValue(name, out var res))
             {
-                var res = _resources[name];
-                UpdateLastUsed(res.ContentId, _currentFrameTime);
+                // 誤った登録で既存グループの寿命を延長しないよう、使用時刻の更新前に確認します。
+                if (!_contentGroups.Comparer.Equals(res.ContentId, contentId) ||
+                    !string.Equals(res.AssetPath, path, OperatingSystem.IsWindows()
+                        ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                    throw new InvalidOperationException($"[Graphics] Texture '{name}' already registered as '{res.AssetPath}' ({res.ContentId}), requested '{path}' ({contentId}).");
+
+                TouchContentGroup(res.ContentId);
                 return res.Texture;
             }
 
@@ -440,6 +472,7 @@ namespace Mononotonka
                 var info = new ResourceInfo
                 {
                     Texture = tex,
+                    AssetPath = path,
                     ContentId = contentId,
                     IsManual = false,
                     Size = size
@@ -448,7 +481,7 @@ namespace Mononotonka
                 group.ResourceNames.Add(name);
 
                 // Usage更新
-                UpdateLastUsed(contentId, _currentFrameTime);
+                TouchContentGroup(contentId);
                 
                 _totalTextureMemory += size;
                 if (_totalTextureMemory > _maxTextureMemory) _maxTextureMemory = _totalTextureMemory;
@@ -460,13 +493,17 @@ namespace Mononotonka
             {
                 Ton.Log.Error($"Failed to load texture {path}: {ex.Message}");
 
-                // エラー時のフォールバック（共有）
-                MakeFallbackTexture(name, contentId);
+                // 共有テクスチャ本体ではなく登録名だけをグループの解放対象にします。
+                EnsureFallbackTexture();
+                _resources[name] = new ResourceInfo
+                {
+                    Texture = _fallbackTexture,
+                    AssetPath = path,
+                    ContentId = contentId
+                };
+                group.ResourceNames.Add(name);
+                TouchContentGroup(contentId);
 
-                // フォールバックを使った場合もグループには登録せず、リソース辞書のみ
-                // UpdateLastUsedはしないでおく（中身が無いので）か、あるいはDefault扱いにしても良いが、
-                // フォールバック自体はGlobalなものなので管理外とする手もある
-                
                 return _fallbackTexture;
             }
         }
@@ -474,7 +511,7 @@ namespace Mononotonka
         /// <summary>
         /// 共用のエラーテクスチャを生成する
         /// </summary>
-        private void MakeFallbackTexture(string name, string contentId = "Default")
+        private void EnsureFallbackTexture()
         {
             if (_fallbackTexture == null)
             {
@@ -486,15 +523,6 @@ namespace Mononotonka
                 _fallbackTexture.SetData(data);
             }
 
-            var info = new ResourceInfo
-            {
-                Texture = _fallbackTexture,
-                ContentId = contentId,
-                IsManual = true, // フォールバックは一応Manual扱いにしておくが、DisposeはTerminateでのみ行う
-                Size = 10 * 10 * 4 // 10x10 * 4byte
-            };
-
-            _resources[name] = info;
         }
 
         /// <summary>
@@ -506,7 +534,7 @@ namespace Mononotonka
         /// </summary>
         public void Unload(string contentId)
         {
-            if (contentId == "Default")
+            if (string.Equals(contentId, "Default", StringComparison.OrdinalIgnoreCase))
             {
                 Ton.Log.Warning("Cannot unload 'Default' content group.");
                 return;
@@ -545,13 +573,22 @@ namespace Mononotonka
             }
         }
         
+        /// <summary>
+        /// アイコンの登録名を参照し、未登録の場合だけ同名のパスから読み込みます。
+        /// </summary>
+        internal Texture2D GetOrLoadTexture(string name)
+        {
+            return _resources.ContainsKey(name) || _renderTargets.ContainsKey(name)
+                ? GetTexture(name) : LoadTexture(name, name);
+        }
+
         // 内部ヘルパー：テクスチャを取得
         private Texture2D GetTexture(string name)
         {
             if (_resources.ContainsKey(name))
             {
                  var res = _resources[name];
-                 UpdateLastUsed(res.ContentId, _currentFrameTime);
+                 TouchContentGroup(res.ContentId);
                  return res.Texture;
             }
 
@@ -562,7 +599,7 @@ namespace Mononotonka
             }
 
             // 見つからない場合は共有のマゼンタテクスチャを返す
-            MakeFallbackTexture(name);
+            EnsureFallbackTexture();
 
             return _fallbackTexture;
         }
@@ -635,6 +672,40 @@ namespace Mononotonka
                 return false;
             }
 
+            if (!TryBuildDrawExMatrix(toX, toY, w, h, param, out Matrix drawMatrix)) return false;
+
+            Matrix inverseMatrix;
+            Matrix.Invert(ref drawMatrix, out inverseMatrix);
+            Vector2 localPoint = Vector2.Transform(virtualPoint, inverseMatrix);
+
+            if (!float.IsFinite(localPoint.X) || !float.IsFinite(localPoint.Y) || localPoint.X < 0.0f || localPoint.Y < 0.0f || localPoint.X >= w || localPoint.Y >= h)
+            {
+                return false;
+            }
+
+            int srcX = fromX + (int)Math.Floor(localPoint.X);
+            int srcY = fromY + (int)Math.Floor(localPoint.Y);
+            texturePoint = new Point(srcX, srcY);
+            return true;
+        }
+
+        /// <summary>切り出し範囲内のテクスチャ座標を DrawEx の描画先座標に変換します。画素中央は整数座標に 0.5 を加えて指定します。</summary>
+        public bool TryGetDrawExPointFromTexture(Vector2 texturePoint, float toX, float toY,
+            int fromX, int fromY, int w, int h, TonDrawParamEx param, out Vector2 virtualPoint)
+        {
+            virtualPoint = Vector2.Zero;
+            Vector2 local = texturePoint - new Vector2(fromX, fromY);
+            if (!(local.X >= 0 && local.Y >= 0 && local.X < w && local.Y < h)) return false;
+            if (!TryBuildDrawExMatrix(toX, toY, w, h, param, out Matrix matrix)) return false;
+            virtualPoint = Vector2.Transform(local, matrix);
+            return true;
+        }
+
+        /// <summary>DrawEx と同じ中心、反転、拡縮、回転を使う正逆変換共通の行列を作ります。</summary>
+        private static bool TryBuildDrawExMatrix(float toX, float toY, int w, int h, TonDrawParamEx param, out Matrix drawMatrix)
+        {
+            drawMatrix = Matrix.Identity;
+            if (!float.IsFinite(toX) || !float.IsFinite(toY)) return false;
             TonDrawParamEx p = param ?? new TonDrawParamEx();
 
             float scaleX = p.ScaleX * (p.FlipH ? -1.0f : 1.0f);
@@ -644,30 +715,18 @@ namespace Mononotonka
                 return false;
             }
 
-            Matrix drawMatrix = Matrix.CreateTranslation(-w / 2.0f, -h / 2.0f, 0.0f)
+            drawMatrix = Matrix.CreateTranslation(-w / 2.0f, -h / 2.0f, 0.0f)
                 * Matrix.CreateScale(scaleX, scaleY, 1.0f)
                 * Matrix.CreateRotationZ(p.Angle)
                 * Matrix.CreateTranslation(toX, toY, 0.0f);
 
             // 逆行列が作れない（退化変換）ケースを弾く。
             float determinant = drawMatrix.Determinant();
-            if (Math.Abs(determinant) <= 0.000001f)
+            if (!float.IsFinite(determinant) || Math.Abs(determinant) <= 0.000001f)
             {
                 return false;
             }
 
-            Matrix inverseMatrix;
-            Matrix.Invert(ref drawMatrix, out inverseMatrix);
-            Vector2 localPoint = Vector2.Transform(virtualPoint, inverseMatrix);
-
-            if (localPoint.X < 0.0f || localPoint.Y < 0.0f || localPoint.X >= w || localPoint.Y >= h)
-            {
-                return false;
-            }
-
-            int srcX = fromX + (int)Math.Floor(localPoint.X);
-            int srcY = fromY + (int)Math.Floor(localPoint.Y);
-            texturePoint = new Point(srcX, srcY);
             return true;
         }
 
@@ -827,7 +886,11 @@ namespace Mononotonka
         /// <param name="height">高さ</param>
         public void CreateRenderTarget(string targetName, int width, int height)
         {
+             if (_resources.ContainsKey(targetName))
+                 throw new InvalidOperationException($"[Graphics] '{targetName}' is already a texture.");
+
              var rt = new RenderTarget2D(_game.GraphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+             if (_renderTargets.ContainsKey(targetName)) ReleaseRenderTarget(targetName);
              _renderTargets[targetName] = rt;
 
              // レンダーターゲットもメモリとしてカウント（管理リストに入れないのでリーク注意だが、ここでは生成時のみログ）
@@ -849,6 +912,7 @@ namespace Mononotonka
         {
             if (_renderTargets.ContainsKey(targetName))
             {
+                if (string.Equals(targetName, _currentTargetName, StringComparison.OrdinalIgnoreCase)) SetRenderTarget();
                 var rt = _renderTargets[targetName];
                 long size = GetTextureSize(rt);
                 
@@ -964,37 +1028,10 @@ namespace Mononotonka
             // 仮想画面への描画が終わった場合、それをバックバッファ（実画面）へ描画する
             if (_currentTargetName == null)
             {
-                // Force Clear (Ensure RT is null)
-                _game.GraphicsDevice.SetRenderTargets(null);
-                _game.GraphicsDevice.Clear(Color.Black);
-                DrawPendingBackBufferBackground();
-
-                // フィルターなしの場合
-                if (_currentFilters.Count == 0)
+                // 最後のフィルターだけ実画面への転送時に適用します。
+                RenderTarget2D source = _virtualScreen;
+                if (_currentFilters.Count > 1)
                 {
-                    // 画面サイズに合わせてスケーリングして描画
-                    var destRect = Ton.Game.GetScreenDestinationRect();
-                    _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, null);
-                    _spriteBatch.Draw(_virtualScreen, destRect, Color.White);
-                    _spriteBatch.End();
-                }
-                // フィルターが1つの場合
-                else if (_currentFilters.Count == 1)
-                {
-                    // フィルター適用のためのエフェクト設定
-                    Effect effect = PrepareFilterEffect(_currentFilters[0], Ton.Game.VirtualWidth, Ton.Game.VirtualHeight);
-                    // 画面サイズに合わせてスケーリングして描画
-                    var destRect = Ton.Game.GetScreenDestinationRect();
-                    _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, effect);
-                    _spriteBatch.Draw(_virtualScreen, destRect, Color.White); 
-                    _spriteBatch.End();
-                }
-                // フィルターが複数の場合（ピンポンレンダリング）
-                else
-                {
-
-
-                    
                     // パス1: VirtualScreen -> TempScreen (Filter 0)
                     _game.GraphicsDevice.SetRenderTarget(_tempScreen);
                     _game.GraphicsDevice.Clear(Color.Transparent);
@@ -1003,7 +1040,7 @@ namespace Mononotonka
                     _spriteBatch.Draw(_virtualScreen, new Rectangle(0, 0, Ton.Game.VirtualWidth, Ton.Game.VirtualHeight), Color.White);
                     _spriteBatch.End();
 
-                    RenderTarget2D source = _tempScreen;
+                    source = _tempScreen;
                     RenderTarget2D dest = _virtualScreen;
 
                     // パス2以降: Source -> Dest (Filter i)
@@ -1022,18 +1059,18 @@ namespace Mononotonka
                         // Swap targets for next pass
                         var temp = source; source = dest; dest = temp;
                     }
-
-                    // 最終パス: Current Source -> BackBuffer (Filter N-1)
-                    _game.GraphicsDevice.SetRenderTarget(null);
-                    _game.GraphicsDevice.Clear(Color.Black);
-                    Effect finalEffect = PrepareFilterEffect(_currentFilters[_currentFilters.Count - 1], Ton.Game.VirtualWidth, Ton.Game.VirtualHeight);
-                    
-                    var destRect = Ton.Game.GetScreenDestinationRect();
-                    _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, finalEffect);
-                    _spriteBatch.Draw(source, destRect, Color.White);
-                    _spriteBatch.End();
                 }
 
+                // 中間パスで背景が消えないよう、実画面のクリアと背景描画は最後の一度だけ行います。
+                _game.GraphicsDevice.SetRenderTarget(null);
+                _game.GraphicsDevice.Clear(Color.Black);
+                DrawPendingBackBufferBackground();
+                Effect finalEffect = _currentFilters.Count == 0 ? null :
+                    PrepareFilterEffect(_currentFilters[_currentFilters.Count - 1], Ton.Game.VirtualWidth, Ton.Game.VirtualHeight);
+                var destRect = Ton.Game.GetScreenDestinationRect();
+                _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, finalEffect);
+                _spriteBatch.Draw(source, destRect, Color.White);
+                _spriteBatch.End();
                 ClearPendingBackBufferBackground();
             }
             else
@@ -1129,14 +1166,21 @@ namespace Mononotonka
             var oldRenderTargets = _game.GraphicsDevice.GetRenderTargets();
 
             // Pass 1
-            _game.GraphicsDevice.SetRenderTarget(_tempScreen);
+            // 主画面より大きい場合の欠けや、小さい場合のフィルタの UV ずれを防止。
+            var firstPass = _tempScreen;
+            if (w != firstPass.Width || h != firstPass.Height)
+            {
+                firstPass = new RenderTarget2D(_game.GraphicsDevice, w, h, false, SurfaceFormat.Color, DepthFormat.None);
+                garbage.Add(firstPass);
+            }
+            _game.GraphicsDevice.SetRenderTarget(firstPass);
             _game.GraphicsDevice.Clear(Color.Transparent);
             Effect e0 = PrepareFilterEffect(filters[0], w, h);
             _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, null, null, e0);
             _spriteBatch.Draw(source, new Rectangle(0, 0, w, h), sourceRect, Color.White);
             _spriteBatch.End();
 
-            RenderTarget2D currentIn = _tempScreen;
+            RenderTarget2D currentIn = firstPass;
 
             // Pass 2..N-1
             for (int i = 1; i < filters.Count - 1; i++)
@@ -1240,8 +1284,8 @@ namespace Mononotonka
             if (param == null) param = new TonDrawParam();
 
             // クリッピング処理: 画面外なら描画しない
-            if (toX + w <= 0 || toX >= Ton.Game.VirtualWidth || 
-                toY + h <= 0 || toY >= Ton.Game.VirtualHeight)
+            if (toX + w <= 0 || toX >= CurrentTargetWidth ||
+                toY + h <= 0 || toY >= CurrentTargetHeight)
             {
                 return;
             }
@@ -1278,8 +1322,8 @@ namespace Mononotonka
             var tex = GetTexture(imageName);
             if (param == null) param = new TonDrawParam();
 
-            int vw = Ton.Game.VirtualWidth;
-            int vh = Ton.Game.VirtualHeight;
+            int vw = CurrentTargetWidth;
+            int vh = CurrentTargetHeight;
 
             // スケール計算: 画面を覆う最小のスケールを採用 (Math.Max)
             float scaleX = (float)vw / tex.Width;
@@ -1454,8 +1498,8 @@ namespace Mononotonka
              
              // クリッピング処理
              Rectangle src = anim.GetSourceRect();
-             if (x + src.Width <= 0 || x >= Ton.Game.VirtualWidth || 
-                 y + src.Height <= 0 || y >= Ton.Game.VirtualHeight)
+             if (x + src.Width <= 0 || x >= CurrentTargetWidth ||
+                 y + src.Height <= 0 || y >= CurrentTargetHeight)
              {
                  return;
              }
@@ -2063,7 +2107,7 @@ namespace Mononotonka
         {
             if (Ton.Game == null) return;
             
-            if (contentId == "Default")
+            if (string.Equals(contentId, "Default", StringComparison.OrdinalIgnoreCase))
             {
                 Ton.Log.Warning("[Graphics] Debug: Cannot expire 'Default' group.");
                 return;

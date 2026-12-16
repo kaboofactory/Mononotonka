@@ -77,6 +77,7 @@
         <div class="card">
             <div class="method-sig">void Unload(string contentId)</div>
             <p>指定したコンテンツグループのリソースをすべて解放します。<br>
+                SEとBGMで同じ登録名を使っていても、別グループの音は解放されません。同じグループに登録した場合は両方を解放します。<br>
                 ※"Default"グループは解放できません。</p>
             <ul>
                 <li><code>contentId</code>: アンロード対象のコンテンツグループID</li>

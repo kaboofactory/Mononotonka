@@ -40,10 +40,6 @@ namespace Mononotonka
             _points.Add(_targetPos);
 
             // Aボタンで戻る
-            if (Ton.Input.GetPressedDuration("A") > 1.0f)
-            {
-                Ton.Scene.Change(new SampleScene15(), 0.5f, 0.2f, Color.Gold);
-            }
         }
 
         public void Draw()
@@ -248,8 +244,6 @@ namespace Mononotonka
                 }
             }
 
-            // 次のシーンへ
-            Ton.Gra.DrawText("Hold the A button (Next Scene)", 500 - (int)(Ton.Input.GetPressedDuration("A") * 400.0f), 160, 0.6f + (float)Ton.Input.GetPressedDuration("A"));
         }
 
         public void Terminate()

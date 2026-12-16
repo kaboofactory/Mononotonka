@@ -34,6 +34,9 @@ namespace Mononotonka
             // 終了処理開始
             Ton.Log.Info("Scene " + this.GetType().Name + " Terminating.");
 
+            Ton.Input.Vibrate(0f, 0f);
+            Ton.Gra.ShakeScreen(float.Epsilon, 0f, 0f);
+
             // TODO: 必要であれば終了処理を記述
             // UnloadTextureなどはTonGraphicsが自動管理する場合が多いですが、
             // 明示的に解放したい場合はここに記述します。
@@ -50,10 +53,6 @@ namespace Mononotonka
         {
             // TODO: ここに更新処理を記述
 
-            if (Ton.Input.GetPressedDuration("A") > 1.0f)
-            {
-                Ton.Scene.Change(new SampleScene12(), 0.5f, 0.2f, Color.White);
-            }
 
             if(Ton.Input.IsJustPressed("B"))
             {
@@ -74,8 +73,6 @@ namespace Mononotonka
             Ton.Gra.DrawText("[B] Vibration", 10, 50, 0.7f);
             Ton.Gra.DrawText("[X] Shaking screen", 10, 90, 0.7f);
 
-            // 次のシーンへ
-            Ton.Gra.DrawText("Hold the A button (Next Scene)", 700 - (int)(Ton.Input.GetPressedDuration("A") * 400.0f), 160, 0.6f + (float)Ton.Input.GetPressedDuration("A"));
         }
     }
 }

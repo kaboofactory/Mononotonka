@@ -16,7 +16,9 @@
         <h2>Methods</h2>
         <div class="card">
             <div class="method-sig">void Save&lt;T&gt;(string fileName, T data)</div>
-            <p>任意のオブジェクトをJSONファイルとして保存します。</p>
+            <div class="method-sig">bool TrySave&lt;T&gt;(string fileName, T data)</div>
+            <p>どちらも同じフォルダの一時ファイルにJSONを書き込み、完了してから保存先を置き換えます。失敗した場合は元のデータを残し、エラーを記録します。</p>
+            <p>成功を表示したり変更フラグを解除したりする場合は、<code>TrySave</code> が <code>true</code> を返したことを確認してください。<code>Save</code> は結果を返しません。</p>
             <ul>
                 <li><code>fileName</code>: ファイル名（拡張子含む）</li>
                 <li><code>data</code>: 保存するオブジェクト</li>
@@ -47,7 +49,10 @@ public class SaveData
 
 // Save Data
 var data = new SaveData { Level = 5, Score = 1000 };
-Ton.Storage.Save("save1.json", data);
+if (!Ton.Storage.TrySave("save1.json", data))
+{
+    return; // 保存できなかった場合、前回のデータを今回のものとして扱わない
+}
 
 // Load Data
 if (Ton.Storage.Exists("save1.json"))

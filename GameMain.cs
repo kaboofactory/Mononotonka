@@ -1,4 +1,4 @@
-﻿using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 
@@ -11,6 +11,9 @@ namespace Mononotonka
     public class GameMain : Game
     {
         private GraphicsDeviceManager _graphics;
+        private const string SampleWindowTitle = "Mononotonka Sample Program";
+        private bool _returnWasDown;
+        private int _shownSampleNumber;
 
         /// <summary>
         /// コンストラクタです。
@@ -32,7 +35,7 @@ namespace Mononotonka
             Ton.Instance.Initialize(this, _graphics);
 
             // ウィンドウタイトルを設定します
-            Ton.Game.SetWindowTitle("Mononotonka Sample Program");
+            Ton.Game.SetWindowTitle(SampleWindowTitle);
 
             // 画面サイズなどの初期設定を行います
             Ton.Game.SetVirtualResolution(1280, 720); // ゲーム内の仮想解像度
@@ -47,7 +50,7 @@ namespace Mononotonka
             Ton.Game.SetResizable(true);
 
             // 最初のシーンへ移動します
-            Ton.Scene.Change(new SampleScene01());
+            Ton.Scene.Change(new SampleSelectScene());
 
             base.Initialize();
         }
@@ -116,7 +119,29 @@ namespace Mononotonka
             }
 
             // Mononotonkaシステムの更新処理を実行します
+            var previousScene = Ton.Scene.GetCurrentScene();
+            bool modalWasOpen = Ton.ConfigMenu.IsOpen() || Ton.SaveLoadMenu.IsOpen();
+            bool returnDown = Keyboard.GetState().IsKeyDown(Keys.Back) ||
+                GamePad.GetState(PlayerIndex.One).IsButtonDown(Buttons.Back);
+            bool returnPressed = returnDown && !_returnWasDown && IsActive;
+            _returnWasDown = returnDown;
+
             Ton.Instance.Update(gameTime);
+
+            var scene = Ton.Scene.GetCurrentScene();
+            int number = SampleSelectScene.GetSampleNumber(scene);
+            if (number != _shownSampleNumber)
+            {
+                Ton.Game.SetWindowTitle(number == 0 ? SampleWindowTitle :
+                    $"{SampleWindowTitle} | {number:D2} | Backspace / Gamepad Back: サンプル選択に戻る");
+                _shownSampleNumber = number;
+            }
+
+            if (returnPressed && number != 0 && ReferenceEquals(previousScene, scene) &&
+                !modalWasOpen && !Ton.ConfigMenu.IsOpen() && !Ton.SaveLoadMenu.IsOpen())
+            {
+                Ton.Scene.Change(new SampleSelectScene(number));
+            }
 
             // MonoGameの基本的な更新処理を実行します
             base.Update(gameTime);

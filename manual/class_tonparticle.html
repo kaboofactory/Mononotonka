@@ -76,6 +76,16 @@ if (isImpact)
 }
 
 // 3. Update and Draw are handled automatically by Ton.Update/Ton.Draw</code></pre>
+        <h2>追加の仮想画面に描く</h2>
+        <p>追加画面上で再生するには、<code>Update</code> などから画面名を明示して <code>Ton.Particle.PlayOnTarget("Sub", "explosion", 60, 40, 20)</code> を呼びます。位置はその画面のローカル座標です。従来の <code>Play</code> は呼び出し時点の描画先を使います。</p>
+        <pre><code>// 初期化で Ton.Gra.CreateRenderTarget("Sub", 320, 180) を呼んでおく。
+// Draw:
+Ton.Gra.SetRenderTarget("Sub");
+// 追加画面の背景などを描く。
+Ton.Particle.Draw();
+Ton.Gra.SetRenderTarget();
+// ここで Sub を主画面に合成。</code></pre>
+        <p>手動描画では現在の画面に所属する粒子だけを描画します。主画面での自動描画には、追加画面の粒子は混ざりません。粒子の更新は通常どおり <code>Ton.Update</code> が行います。</p>
     </div>
 </body>
 

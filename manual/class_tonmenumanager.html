@@ -27,7 +27,7 @@
         <h2>Methods</h2>
         <div class="card">
             <div class="method-sig">public void Push(TonMenu menu, Action&lt;object&gt; onResult = null)</div>
-            <p>新しいメニューをスタックの一番上に開き、アクティブにします。</p>
+            <p>新しいメニューをスタックの一番上に開き、アクティブにします。同じメニューを開き直す場合、カーソル位置は維持し、決定とキャンセルの結果は OnEnter の前にリセットします。項目が空でもキャンセルできます。</p>
             <ul>
                 <li><code>menu</code>: 開くメニューインスタンス</li>
                 <li><code>onResult</code>: このメニューが閉じられた時に呼ばれるコールバック。結果を受け取るのに使います。</li>

@@ -122,10 +122,6 @@ namespace Mononotonka
             }
 
             // Aボタン長押しで戻る
-            if (Ton.Input.GetPressedDuration("A") > 1.0f)
-            {
-                Ton.Scene.Change(new SampleScene17(), 0.5f, 0.2f, Color.OrangeRed);
-            }
         }
 
         public void Draw()
@@ -185,13 +181,13 @@ namespace Mononotonka
             // アクティブエフェクト数
             Ton.Gra.DrawText($"Active Effects: {Ton.Magic.ActiveCount}", 20, Ton.Game.VirtualHeight - 40, Color.Gray, 0.5f);
 
-            // 次のシーンへ
-            Ton.Gra.DrawText("Hold the A button (Next Scene)", 700 - (int)(Ton.Input.GetPressedDuration("A") * 400.0f), 160, 0.6f + (float)Ton.Input.GetPressedDuration("A"));
 
         }
 
         public void Terminate()
         {
+            Ton.Magic.Clear();
+            Ton.Particle.Clear();
         }
     }
 }

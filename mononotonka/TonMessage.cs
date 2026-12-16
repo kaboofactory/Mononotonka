@@ -135,7 +135,7 @@ namespace Mononotonka
         private float _lineSpacing = 10f; // 行間のマージン
         private float _currentLineMaxHeight = 0f; // 現在の行の最大高さ
         private float _kerningOffset = 0f;
-        private float _forceNextWaitTimer = 0f; // 強制ページ送りのタイマー
+        private float? _forceNextWaitTimer; // null は自動送りなし、0 は次回の Update で自動送り
         private float _defaultScale = 1.0f;
         private float _defaultCharSpeed = 50f; // デフォルトの文字送り速度
         private MessageLineBreakMode _lineBreakMode = MessageLineBreakMode.TokenAware;
@@ -183,7 +183,7 @@ namespace Mononotonka
         /// 縦方向の描画範囲を超えたときの挙動を設定します。
         /// </summary>
         /// <param name="mode">オーバーフロー時の挙動</param>
-        /// <param name="autoNextWaitMs">自動ページ送り時の待機時間(ms)</param>
+        /// <param name="autoNextWaitMs">自動ページ送り時の待機時間(ms)。0 の場合は次回の Update で進めます。</param>
         public void SetVerticalOverflowBehavior(MessageVerticalOverflowMode mode, int autoNextWaitMs = 0)
         {
             _verticalOverflowMode = mode;
@@ -232,10 +232,44 @@ namespace Mononotonka
         private float _timer = 0;
         private float _charSpeed = 50f; // ms per char
         private float _waitTimer = 0;
-        private float _lipSyncTimer = 0f;
+        private double _lipSyncPhaseSeconds;
+        private bool _lipSyncSpeaking;
+        private bool _noWait;
+        private string _textLocale = "default";
+        private string _activeTextLocale = "default";
+
+        /// <summary>文字送りを即時表示にします。明示的な待ち時間やページ区切りは維持します。</summary>
+        public void SetNoWait(bool enabled = true)
+        {
+            _noWait = enabled;
+            if (enabled) ResetLipSync();
+        }
+
+        /// <summary>次回の Show から使う改行ロケール。default、ja、zh-Hans / zh-CN、zh-Hant / zh-TW。</summary>
+        public void SetTextLocale(string locale)
+        {
+            _textLocale = NormalizeLocale(locale);
+        }
+
+        private static string NormalizeLocale(string locale)
+        {
+            string key = (locale ?? "").Trim().Replace('_', '-').ToLowerInvariant();
+            return key switch
+            {
+                "ja" or "ja-jp" => "ja",
+                "zh-hans" or "zh-cn" or "zh-sg" => "zh-Hans",
+                "zh-hant" or "zh-tw" or "zh-hk" or "zh-mo" => "zh-Hant",
+                _ => "default"
+            };
+        }
+
+        /// <summary>表示中で、現在のページの文字送り（明示 wait を含む）が完了していないか。</summary>
+        public bool IsRevealing() => _isActive && _isBusy && !_waitInput;
+
+        /// <summary>入力で現在のページを進められる状態か。</summary>
+        public bool IsWaitingForInput() => _isActive && _waitInput && !_forceNextWaitTimer.HasValue && _isInputEnabled;
         private float _lastLipSyncElapsedSeconds = 0f;
-        private bool _hasPendingLipSyncCharacter = false;
-        private char _pendingLipSyncCharacter = '\0';
+
         
         // 現在のテキストスタイル
         private float _currentScale = 1.0f;
@@ -266,8 +300,8 @@ namespace Mononotonka
         public void Initialize()
         {
             // デフォルトは画面下部に配置
-            int w = Ton.Game.VirtualWidth;
-            int h = Ton.Game.VirtualHeight;
+            int w = Ton.Gra.CurrentTargetWidth;
+            int h = Ton.Gra.CurrentTargetHeight;
             _windowRect = new Rectangle(20, h - 200, w - 40, 180);
         }
 
@@ -355,6 +389,7 @@ namespace Mononotonka
         /// <param name="scriptText">表示するスクリプト文字列（タグ含む）</param>
         public void Show(string scriptText)
         {
+            _activeTextLocale = _textLocale;
             _rawScript = scriptText;
             ParseScript();
             _isActive = true;
@@ -364,7 +399,7 @@ namespace Mononotonka
             _commandIndex = 0;
             _timer = 0;
             _waitTimer = 0;
-            _forceNextWaitTimer = 0;
+            _forceNextWaitTimer = null;
             _currentLineMaxHeight = 0f;
             _drawObjects.Clear();
             _eventQueue.Clear();
@@ -375,6 +410,8 @@ namespace Mononotonka
             // カーソル初期位置
             _cursorX = _windowRect.X;
             _cursorY = _windowRect.Y;
+            ResetLipSync();
+            if (_noWait) RevealWithoutDelay();
         }
 
         /// <summary>
@@ -384,6 +421,7 @@ namespace Mononotonka
         {
             _isActive = false;
             _isBusy = false;
+            ResetLipSync();
         }
 
         /// <summary>
@@ -400,7 +438,7 @@ namespace Mononotonka
             _commandIndex = 0;
             _timer = 0;
             _waitTimer = 0;
-            _forceNextWaitTimer = 0;
+            _forceNextWaitTimer = null;
             _shakeTimer = 0;
             ResetStyle();
         }
@@ -410,38 +448,39 @@ namespace Mononotonka
         /// </summary>
         public bool IsBusy()
         {
-            return _isActive && (_isBusy || _waitInput);
+            return _isActive;
         }
 
         /// <summary>
-        /// 口パク用の状態を更新し、現在口を開けてよいか返します。
-        /// 半角・全角スペースが表示されたときは即座に閉じ、それ以外の表示文字で一定時間だけ開きます。
+        /// 文字送り速度と独立した口パクの開閉状態を返します。
+        /// 文字送りの開始時に開き、半角・全角スペースと待機時は閉じます。
         /// </summary>
-        /// <param name="holdSeconds">文字表示後に口を開いたまま維持する秒数</param>
+        /// <param name="holdSeconds">開状態または閉状態を維持する秒数</param>
         public bool UpdateLipSync(float holdSeconds)
         {
-            // 毎フレーム経過時間分だけ残り時間を減らす
-            _lipSyncTimer = Math.Max(0f, _lipSyncTimer - _lastLipSyncElapsedSeconds);
-            _lastLipSyncElapsedSeconds = 0f;
-
-            // 実際に表示文字が増えたフレームだけ口パク状態を更新する
-            if (_hasPendingLipSyncCharacter)
+            if (!_lipSyncSpeaking || !IsRevealing() || _waitTimer > 0 ||
+                !float.IsFinite(holdSeconds) || holdSeconds <= 0)
             {
-                _hasPendingLipSyncCharacter = false;
-
-                if (IsLipSyncClosingSpace(_pendingLipSyncCharacter))
-                {
-                    _lipSyncTimer = 0f;
-                }
-                else
-                {
-                    _lipSyncTimer = Math.Max(0f, holdSeconds);
-                }
+                ResetLipSyncPhase();
+                return false;
             }
 
-            return _lipSyncTimer > 0f;
+            _lipSyncPhaseSeconds = (_lipSyncPhaseSeconds + _lastLipSyncElapsedSeconds) % (2.0 * holdSeconds);
+            _lastLipSyncElapsedSeconds = 0f;
+            return _lipSyncPhaseSeconds < holdSeconds;
         }
 
+        private void ResetLipSyncPhase()
+        {
+            _lipSyncPhaseSeconds = 0;
+            _lastLipSyncElapsedSeconds = 0;
+        }
+
+        private void ResetLipSync()
+        {
+            _lipSyncSpeaking = false;
+            ResetLipSyncPhase();
+        }
         /// <summary>
         /// 発生したイベントIDを取得します。
         /// </summary>
@@ -475,6 +514,7 @@ namespace Mononotonka
                 _cursorY = _windowRect.Y;
 
                 _waitInput = false;
+                _forceNextWaitTimer = null;
                 _isBusy = true; // 処理再開
 
                 // ページ先頭にある改行コマンド（スクリプト上の整形用改行など）をスキップする
@@ -483,6 +523,8 @@ namespace Mononotonka
                 {
                     _commandIndex++;
                 }
+                ResetLipSync();
+                if (_noWait) RevealWithoutDelay();
             }
             else if (_isBusy)
             {
@@ -494,6 +536,12 @@ namespace Mononotonka
                 // 終了
                 Close();
             }
+        }
+
+        private void RevealWithoutDelay()
+        {
+            while (IsRevealing() && _waitTimer <= 0 && !_forceNextWaitTimer.HasValue)
+                ProcessCommand(instant: false, silent: true);
         }
 
         private void Skip()
@@ -514,19 +562,17 @@ namespace Mononotonka
         {
             if (!_isActive) return;
 
-            _lastLipSyncElapsedSeconds += (float)gameTime.ElapsedGameTime.TotalSeconds;
-            _hasPendingLipSyncCharacter = false;
+            if (_lipSyncSpeaking) _lastLipSyncElapsedSeconds += (float)gameTime.ElapsedGameTime.TotalSeconds;
             
             // 振動タイマー更新
             _shakeTimer += gameTime.ElapsedGameTime.TotalSeconds;
 
             // 強制ページ送り制御
-            if (_forceNextWaitTimer > 0)
+            if (_forceNextWaitTimer.HasValue)
             {
                 _forceNextWaitTimer -= (float)gameTime.ElapsedGameTime.TotalMilliseconds;
                 if (_forceNextWaitTimer <= 0)
                 {
-                    _forceNextWaitTimer = 0;
                     Next();
                 }
                 return;
@@ -553,13 +599,19 @@ namespace Mononotonka
                 else return;
             }
 
+            if (_noWait)
+            {
+                RevealWithoutDelay();
+                return;
+            }
+
             if (_isBusy)
             {
                 _timer += (float)gameTime.ElapsedGameTime.TotalMilliseconds;
                 
                 // 文字送り速度に従ってコマンドを処理
                 // while条件変更: _timerチェックはループ内部で行う
-                while (_isBusy && !_waitInput && _waitTimer <= 0 && _forceNextWaitTimer <= 0)
+                while (_isBusy && !_waitInput && _waitTimer <= 0 && !_forceNextWaitTimer.HasValue)
                 {
                     // 範囲チェック
                     if (_commandIndex >= _commands.Count)
@@ -598,7 +650,7 @@ namespace Mononotonka
         /// 1コマンド分の処理を実行します。
         /// </summary>
         /// <param name="instant">即時実行フラグ（スキップ時）</param>
-        private void ProcessCommand(bool instant)
+        private void ProcessCommand(bool instant, bool silent = false)
         {
             if (_commandIndex >= _commands.Count)
             {
@@ -634,6 +686,7 @@ namespace Mononotonka
                         AutoLineBreakResult textLineBreakResult = EnsureAutoLineBreakForText(charStr);
                         if (textLineBreakResult == AutoLineBreakResult.SkipCurrent)
                         {
+                            if (!instant && !silent) RegisterLipSyncCharacter(c);
                             continue;
                         }
                         if (textLineBreakResult == AutoLineBreakResult.RetryCurrentCommand)
@@ -662,7 +715,7 @@ namespace Mononotonka
                             Visible = true
                         };
                         _drawObjects.Add(obj);
-                        RegisterLipSyncCharacter(c);
+                        if (!instant && !silent) RegisterLipSyncCharacter(c);
 
                         // カーソルを進める (文字幅 + カーニングオフセット)
                         _cursorX += charWidth + _kerningOffset;
@@ -719,12 +772,13 @@ namespace Mononotonka
                     break;
 
                 case CmdType.Wait:
+                    ResetLipSync();
                     if (!instant) _waitTimer = cmd.IntValue;
                     break;
                 
                 case CmdType.Icon:
                     // テクスチャサイズを取得してカーソルを進める
-                    var tex = Ton.Gra.LoadTexture(cmd.StringValue, cmd.StringValue);
+                    var tex = Ton.Gra.GetOrLoadTexture(cmd.StringValue);
                     int iconW = 40; // デフォルト
                     int iconH = 40;
                     if (tex != null)
@@ -929,7 +983,7 @@ namespace Mononotonka
                     return true;
                 case MessageVerticalOverflowMode.ForceNext:
                 default:
-                    EnterVerticalOverflowWait(0);
+                    EnterVerticalOverflowWait(null);
                     return true;
             }
         }
@@ -946,14 +1000,14 @@ namespace Mononotonka
         /// <summary>
         /// 縦方向オーバーフロー用の入力待ち状態へ移行します。
         /// </summary>
-        /// <param name="waitMs">自動ページ送りまでの待機時間(ms)</param>
-        private void EnterVerticalOverflowWait(int waitMs)
+        /// <param name="waitMs">自動ページ送りまでの待機時間(ms)。null は手動送り。</param>
+        private void EnterVerticalOverflowWait(int? waitMs)
         {
             // 現在ページの表示を確定したまま処理だけ止め、次の入力または自動送りを待つ。
             _waitInput = true;
             _waitTimer = 0;
             _timer = 0;
-            _forceNextWaitTimer = Math.Max(0, waitMs);
+            _forceNextWaitTimer = waitMs;
         }
 
         /// <summary>
@@ -1372,7 +1426,7 @@ namespace Mononotonka
         /// <returns>描画幅</returns>
         private float GetIconWidth(string iconName)
         {
-            var tex = Ton.Gra.LoadTexture(iconName, iconName);
+            var tex = Ton.Gra.GetOrLoadTexture(iconName);
             if (tex != null)
             {
                 return tex.Width;
@@ -1487,7 +1541,9 @@ namespace Mononotonka
         /// <returns>行頭禁則文字なら true</returns>
         private bool IsLineHeadProhibitedCharacter(char c)
         {
-            return LineHeadProhibitedCharacters.IndexOf(c) >= 0;
+            return LineHeadProhibitedCharacters.IndexOf(c) >= 0 || "！？：；％‰…‥—".IndexOf(c) >= 0 ||
+                (_activeTextLocale == "zh-Hans" && "〞".IndexOf(c) >= 0) ||
+                (_activeTextLocale == "zh-Hant" && "﹐﹑﹒﹔﹕﹖﹗﹚﹜﹞".IndexOf(c) >= 0);
         }
 
         /// <summary>
@@ -1541,7 +1597,7 @@ namespace Mononotonka
                     }
                     else if (obj.IconName != null)
                     {
-                        var tex = Ton.Gra.LoadTexture(obj.IconName, obj.IconName);
+                        var tex = Ton.Gra.GetOrLoadTexture(obj.IconName);
                         int w = (tex != null) ? tex.Width : 0;
                         int h = (tex != null) ? tex.Height : 0;
                         
@@ -1577,7 +1633,7 @@ namespace Mononotonka
             
             // 入力待ちアイコン（点滅）
             // 強制ページ送り待機中は表示しない
-            if (_waitInput && _forceNextWaitTimer <= 0)
+            if (IsWaitingForInput())
             {
                  long blink = System.Environment.TickCount / 500;
                  if (blink % 2 == 0)
@@ -1586,7 +1642,7 @@ namespace Mononotonka
                      // カスタムアイコンが設定されていれば画像を描画
                      if (!string.IsNullOrEmpty(_inputWaitingIconId))
                      {
-                         var tex = Ton.Gra.LoadTexture(_inputWaitingIconId, _inputWaitingIconId);
+                         var tex = Ton.Gra.GetOrLoadTexture(_inputWaitingIconId);
                          // テクスチャがロードできた場合のみ描画
                          if (tex != null)
                          {
@@ -1614,6 +1670,15 @@ namespace Mononotonka
             _commands = new List<MessageCommand>();
 
             string normalized = (_rawScript ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
+            // 言語別の改行マーカーは通常の明示改行と同じ処理を通します。
+            normalized = System.Text.RegularExpressions.Regex.Replace(
+                normalized, @"\[br(?::([A-Za-z_-]+))?\]", match =>
+                {
+                    string locale = match.Groups[1].Value;
+                    return locale.Length == 0 || string.Equals(locale, _activeTextLocale, StringComparison.OrdinalIgnoreCase) ||
+                        (NormalizeLocale(locale) != "default" && NormalizeLocale(locale) == _activeTextLocale)
+                        ? "\n" : string.Empty;
+                }, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             string[] rawLines = normalized.Split('\n');
             var scriptLines = new List<string>();
 
@@ -1730,8 +1795,15 @@ namespace Mononotonka
         /// <param name="revealedCharacter">このフレームで新たに表示された文字</param>
         private void RegisterLipSyncCharacter(char revealedCharacter)
         {
-            _pendingLipSyncCharacter = revealedCharacter;
-            _hasPendingLipSyncCharacter = true;
+            if (IsLipSyncClosingSpace(revealedCharacter))
+            {
+                ResetLipSync();
+            }
+            else if (!_lipSyncSpeaking)
+            {
+                _lipSyncSpeaking = true;
+                ResetLipSyncPhase();
+            }
         }
 
         /// <summary>

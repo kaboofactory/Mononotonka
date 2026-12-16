@@ -41,6 +41,7 @@ namespace Mononotonka
         // アクティブなエフェクト管理
         private class ActiveEffect
         {
+            public string TargetName;
             public string Type;           // エフェクト種類
             public float X, Y;            // 発生位置
             public float ElapsedTime;     // 経過時間
@@ -782,6 +783,13 @@ namespace Mononotonka
         /// <param name="level">魔法レベル（1-4）</param>
         public void Fire(float x, float y, int level = 1)
         {
+            FireOnTarget(Ton.Gra.CurrentTargetName, x, y, level);
+        }
+
+        /// <summary>指定した仮想画面の座標で魔法を発動します。後続の演出も同じ画面に描画します。</summary>
+        public void FireOnTarget(string targetName, float x, float y, int level = 1)
+        {
+            if (targetName != null && !Ton.Gra.HasRenderTarget(targetName)) return;
             EnsureInitialized();
             level = Math.Clamp(level, 1, 4);
 
@@ -794,6 +802,7 @@ namespace Mononotonka
                 Y = y,
                 ElapsedTime = 0,
                 Duration = param.Duration,
+                TargetName = targetName,
                 Param = param,
                 Phase = 0,
                 PhaseTriggered = false
@@ -803,11 +812,11 @@ namespace Mononotonka
 
             // 上昇フェーズのパーティクル発生
             int riseCount = param.ParticleCount / 3;
-            Ton.Particle.Play(FIRE_RISE_PREFIX + level, x, y, riseCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, FIRE_RISE_PREFIX + level, x, y, riseCount);
             
             // 根本で回転する炎
             int swirlCount = param.ParticleCount / 4;
-            Ton.Particle.Play(FIRE_SWIRL_PREFIX + level, x, y, swirlCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, FIRE_SWIRL_PREFIX + level, x, y, swirlCount);
         }
 
         /// <summary>
@@ -829,6 +838,13 @@ namespace Mononotonka
         /// <param name="level">魔法レベル（1-4）</param>
         public void Ice(float x, float y, int level = 1)
         {
+            IceOnTarget(Ton.Gra.CurrentTargetName, x, y, level);
+        }
+
+        /// <summary>指定した仮想画面の座標で魔法を発動します。後続の演出も同じ画面に描画します。</summary>
+        public void IceOnTarget(string targetName, float x, float y, int level = 1)
+        {
+            if (targetName != null && !Ton.Gra.HasRenderTarget(targetName)) return;
             EnsureInitialized();
             level = Math.Clamp(level, 1, 4);
 
@@ -841,6 +857,7 @@ namespace Mononotonka
                 Y = y,
                 ElapsedTime = 0,
                 Duration = param.Duration,
+                TargetName = targetName,
                 Param = param,
                 Phase = 0,
                 PhaseTriggered = false
@@ -850,11 +867,11 @@ namespace Mononotonka
 
             // 氷の破片が上から降ってくる
             int shardCount = param.ParticleCount / 3;
-            Ton.Particle.Play(ICE_SHARD_PREFIX + level, x, y - 100, shardCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, ICE_SHARD_PREFIX + level, x, y - 100, shardCount);
             
             // 回転する氷リング
             int swirlCount = param.ParticleCount / 4;
-            Ton.Particle.Play(ICE_SWIRL_PREFIX + level, x, y, swirlCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, ICE_SWIRL_PREFIX + level, x, y, swirlCount);
         }
 
         /// <summary>
@@ -873,6 +890,13 @@ namespace Mononotonka
         /// <param name="level">魔法レベル（1-4）</param>
         public void Wind(float x, float y, int level = 1)
         {
+            WindOnTarget(Ton.Gra.CurrentTargetName, x, y, level);
+        }
+
+        /// <summary>指定した仮想画面の座標で魔法を発動します。後続の演出も同じ画面に描画します。</summary>
+        public void WindOnTarget(string targetName, float x, float y, int level = 1)
+        {
+            if (targetName != null && !Ton.Gra.HasRenderTarget(targetName)) return;
             EnsureInitialized();
             level = Math.Clamp(level, 1, 4);
 
@@ -885,6 +909,7 @@ namespace Mononotonka
                 Y = y,
                 ElapsedTime = 0,
                 Duration = param.Duration,
+                TargetName = targetName,
                 Param = param,
                 Phase = 0,
                 PhaseTriggered = false
@@ -894,11 +919,11 @@ namespace Mononotonka
 
             // 渦巻きパーティクル（メイン）
             int swirlCount = param.ParticleCount / 3;
-            Ton.Particle.Play(WIND_SWIRL_PREFIX + level, x, y, swirlCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, WIND_SWIRL_PREFIX + level, x, y, swirlCount);
             
             // 突風パーティクル
             int gustCount = param.ParticleCount / 4;
-            Ton.Particle.Play(WIND_GUST_PREFIX + level, x, y, gustCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, WIND_GUST_PREFIX + level, x, y, gustCount);
         }
 
         /// <summary>
@@ -917,6 +942,13 @@ namespace Mononotonka
         /// <param name="level">魔法レベル（1-4）</param>
         public void Earth(float x, float y, int level = 1)
         {
+            EarthOnTarget(Ton.Gra.CurrentTargetName, x, y, level);
+        }
+
+        /// <summary>指定した仮想画面の座標で魔法を発動します。後続の演出も同じ画面に描画します。</summary>
+        public void EarthOnTarget(string targetName, float x, float y, int level = 1)
+        {
+            if (targetName != null && !Ton.Gra.HasRenderTarget(targetName)) return;
             EnsureInitialized();
             level = Math.Clamp(level, 1, 4);
 
@@ -929,6 +961,7 @@ namespace Mononotonka
                 Y = y,
                 ElapsedTime = 0,
                 Duration = param.Duration,
+                TargetName = targetName,
                 Param = param,
                 Phase = 0,
                 PhaseTriggered = false
@@ -938,15 +971,15 @@ namespace Mononotonka
 
             // 岩の破片が飛び散る
             int rockCount = param.ParticleCount / 3;
-            Ton.Particle.Play(EARTH_ROCK_PREFIX + level, x, y, rockCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, EARTH_ROCK_PREFIX + level, x, y, rockCount);
             
             // 土埃
             int dustCount = param.ParticleCount / 4;
-            Ton.Particle.Play(EARTH_DUST_PREFIX + level, x, y, dustCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, EARTH_DUST_PREFIX + level, x, y, dustCount);
             
             // 回転する岩
             int swirlCount = param.ParticleCount / 4;
-            Ton.Particle.Play(EARTH_SWIRL_PREFIX + level, x, y, swirlCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, EARTH_SWIRL_PREFIX + level, x, y, swirlCount);
         }
 
         /// <summary>
@@ -965,6 +998,13 @@ namespace Mononotonka
         /// <param name="level">魔法レベル（1-4）</param>
         public void Heal(float x, float y, int level = 1)
         {
+            HealOnTarget(Ton.Gra.CurrentTargetName, x, y, level);
+        }
+
+        /// <summary>指定した仮想画面の座標で魔法を発動します。後続の演出も同じ画面に描画します。</summary>
+        public void HealOnTarget(string targetName, float x, float y, int level = 1)
+        {
+            if (targetName != null && !Ton.Gra.HasRenderTarget(targetName)) return;
             EnsureInitialized();
             level = Math.Clamp(level, 1, 4);
 
@@ -977,6 +1017,7 @@ namespace Mononotonka
                 Y = y,
                 ElapsedTime = 0,
                 Duration = param.Duration,
+                TargetName = targetName,
                 Param = param,
                 Phase = 0,
                 PhaseTriggered = false
@@ -986,11 +1027,11 @@ namespace Mononotonka
 
             // きらめき
             int sparkleCount = param.ParticleCount / 3;
-            Ton.Particle.Play(HEAL_SPARKLE_PREFIX + level, x, y, sparkleCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, HEAL_SPARKLE_PREFIX + level, x, y, sparkleCount);
             
             // 回転光
             int swirlCount = param.ParticleCount / 4;
-            Ton.Particle.Play(HEAL_SWIRL_PREFIX + level, x, y, swirlCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, HEAL_SWIRL_PREFIX + level, x, y, swirlCount);
         }
 
         /// <summary>
@@ -1010,6 +1051,13 @@ namespace Mononotonka
         /// <param name="level">魔法レベル（1-4）</param>
         public void Poison(float x, float y, int level = 1)
         {
+            PoisonOnTarget(Ton.Gra.CurrentTargetName, x, y, level);
+        }
+
+        /// <summary>指定した仮想画面の座標で魔法を発動します。後続の演出も同じ画面に描画します。</summary>
+        public void PoisonOnTarget(string targetName, float x, float y, int level = 1)
+        {
+            if (targetName != null && !Ton.Gra.HasRenderTarget(targetName)) return;
             EnsureInitialized();
             level = Math.Clamp(level, 1, 4);
 
@@ -1022,6 +1070,7 @@ namespace Mononotonka
                 Y = y,
                 ElapsedTime = 0,
                 Duration = param.Duration,
+                TargetName = targetName,
                 Param = param,
                 Phase = 0,
                 PhaseTriggered = false
@@ -1031,19 +1080,19 @@ namespace Mononotonka
 
             // 内側の渦巻き
             int innerCount = param.ParticleCount / 4;
-            Ton.Particle.Play(POISON_DROP_PREFIX + level, x, y, innerCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, POISON_DROP_PREFIX + level, x, y, innerCount);
             
             // 中間の渦巻き
             int midCount = param.ParticleCount / 4;
-            Ton.Particle.Play(POISON_BUBBLE_PREFIX + level, x, y, midCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, POISON_BUBBLE_PREFIX + level, x, y, midCount);
             
             // 外側の渦巻き
             int outerCount = param.ParticleCount / 4;
-            Ton.Particle.Play(POISON_SPLASH_PREFIX + level, x, y, outerCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, POISON_SPLASH_PREFIX + level, x, y, outerCount);
             
             // 最外周の渦巻き
             int swirlCount = param.ParticleCount / 4;
-            Ton.Particle.Play(POISON_SWIRL_PREFIX + level, x, y, swirlCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, POISON_SWIRL_PREFIX + level, x, y, swirlCount);
         }
 
         /// <summary>
@@ -1063,6 +1112,13 @@ namespace Mononotonka
         /// <param name="level">魔法レベル（1-4）</param>
         public void Light(float x, float y, int level = 1)
         {
+            LightOnTarget(Ton.Gra.CurrentTargetName, x, y, level);
+        }
+
+        /// <summary>指定した仮想画面の座標で魔法を発動します。後続の演出も同じ画面に描画します。</summary>
+        public void LightOnTarget(string targetName, float x, float y, int level = 1)
+        {
+            if (targetName != null && !Ton.Gra.HasRenderTarget(targetName)) return;
             EnsureInitialized();
             level = Math.Clamp(level, 1, 4);
 
@@ -1075,6 +1131,7 @@ namespace Mononotonka
                 Y = y,
                 ElapsedTime = 0,
                 Duration = param.Duration,
+                TargetName = targetName,
                 Param = param,
                 Phase = 0,
                 PhaseTriggered = false
@@ -1084,11 +1141,11 @@ namespace Mononotonka
 
             // メインの噴水
             int mainCount = param.ParticleCount / 3;
-            Ton.Particle.Play(LIGHT_SPARKLE_PREFIX + level, x, y, mainCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, LIGHT_SPARKLE_PREFIX + level, x, y, mainCount);
             
             // 横に広がる噴水
             int burstCount = param.ParticleCount / 3;
-            Ton.Particle.Play(LIGHT_BURST_PREFIX + level, x, y, burstCount);
+            Ton.Particle.PlayOnTarget(effect.TargetName, LIGHT_BURST_PREFIX + level, x, y, burstCount);
         }
 
         /// <summary>
@@ -1141,13 +1198,13 @@ namespace Mononotonka
                             case 1: // 爆発フェーズ
                                 int burstCount = effect.Param.ParticleCount / 2;
                                 int coreCount = effect.Param.ParticleCount / 4;
-                                Ton.Particle.Play(FIRE_BURST_PREFIX + level, effect.X, effect.Y, burstCount);
-                                Ton.Particle.Play(FIRE_CORE_PREFIX + level, effect.X, effect.Y, coreCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, FIRE_BURST_PREFIX + level, effect.X, effect.Y, burstCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, FIRE_CORE_PREFIX + level, effect.X, effect.Y, coreCount);
                                 break;
                                 
                             case 2: // 残り火フェーズ
                                 int emberCount = effect.Param.ParticleCount / 4;
-                                Ton.Particle.Play(FIRE_EMBER_PREFIX + level, effect.X, effect.Y, emberCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, FIRE_EMBER_PREFIX + level, effect.X, effect.Y, emberCount);
                                 break;
                         }
                     }
@@ -1157,12 +1214,12 @@ namespace Mononotonka
                         {
                             case 1: // 爆発フェーズ - 放射状に氷が広がる
                                 int iceBurstCount = effect.Param.ParticleCount / 2;
-                                Ton.Particle.Play(ICE_BURST_PREFIX + level, effect.X, effect.Y, iceBurstCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, ICE_BURST_PREFIX + level, effect.X, effect.Y, iceBurstCount);
                                 break;
                                 
                             case 2: // 霜フェーズ - 霜の結晶が漂う
                                 int frostCount = effect.Param.ParticleCount / 3;
-                                Ton.Particle.Play(ICE_FROST_PREFIX + level, effect.X, effect.Y, frostCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, ICE_FROST_PREFIX + level, effect.X, effect.Y, frostCount);
                                 break;
                         }
                     }
@@ -1172,12 +1229,12 @@ namespace Mononotonka
                         {
                             case 1: // 強風フェーズ - 追加の渦巻き
                                 int windSwirlCount = effect.Param.ParticleCount / 3;
-                                Ton.Particle.Play(WIND_SWIRL_PREFIX + level, effect.X, effect.Y, windSwirlCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, WIND_SWIRL_PREFIX + level, effect.X, effect.Y, windSwirlCount);
                                 break;
                                 
                             case 2: // 舞う葉フェーズ
                                 int leafCount = effect.Param.ParticleCount / 3;
-                                Ton.Particle.Play(WIND_LEAF_PREFIX + level, effect.X, effect.Y, leafCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, WIND_LEAF_PREFIX + level, effect.X, effect.Y, leafCount);
                                 break;
                         }
                     }
@@ -1187,12 +1244,12 @@ namespace Mononotonka
                         {
                             case 1: // 爆発フェーズ - 岩が放射状に飛び散る
                                 int earthBurstCount = effect.Param.ParticleCount / 2;
-                                Ton.Particle.Play(EARTH_BURST_PREFIX + level, effect.X, effect.Y, earthBurstCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, EARTH_BURST_PREFIX + level, effect.X, effect.Y, earthBurstCount);
                                 break;
                                 
                             case 2: // 土埃フェーズ - 追加の土埃
                                 int dustCount = effect.Param.ParticleCount / 3;
-                                Ton.Particle.Play(EARTH_DUST_PREFIX + level, effect.X, effect.Y, dustCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, EARTH_DUST_PREFIX + level, effect.X, effect.Y, dustCount);
                                 break;
                         }
                     }
@@ -1202,12 +1259,12 @@ namespace Mononotonka
                         {
                             case 1: // 上昇光フェーズ
                                 int riseCount = effect.Param.ParticleCount / 3;
-                                Ton.Particle.Play(HEAL_RISE_PREFIX + level, effect.X, effect.Y, riseCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, HEAL_RISE_PREFIX + level, effect.X, effect.Y, riseCount);
                                 break;
                                 
                             case 2: // 追加きらめきフェーズ
                                 int sparkleCount = effect.Param.ParticleCount / 4;
-                                Ton.Particle.Play(HEAL_SPARKLE_PREFIX + level, effect.X, effect.Y, sparkleCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, HEAL_SPARKLE_PREFIX + level, effect.X, effect.Y, sparkleCount);
                                 break;
                         }
                     }
@@ -1217,16 +1274,16 @@ namespace Mononotonka
                         {
                             case 1: // 追加の渦巻き
                                 int innerCount = effect.Param.ParticleCount / 4;
-                                Ton.Particle.Play(POISON_DROP_PREFIX + level, effect.X, effect.Y, innerCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, POISON_DROP_PREFIX + level, effect.X, effect.Y, innerCount);
                                 int midCount = effect.Param.ParticleCount / 4;
-                                Ton.Particle.Play(POISON_BUBBLE_PREFIX + level, effect.X, effect.Y, midCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, POISON_BUBBLE_PREFIX + level, effect.X, effect.Y, midCount);
                                 break;
                                 
                             case 2: // さらに追加の渦巻き
                                 int outerCount = effect.Param.ParticleCount / 4;
-                                Ton.Particle.Play(POISON_SPLASH_PREFIX + level, effect.X, effect.Y, outerCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, POISON_SPLASH_PREFIX + level, effect.X, effect.Y, outerCount);
                                 int swirlCount2 = effect.Param.ParticleCount / 4;
-                                Ton.Particle.Play(POISON_SWIRL_PREFIX + level, effect.X, effect.Y, swirlCount2);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, POISON_SWIRL_PREFIX + level, effect.X, effect.Y, swirlCount2);
                                 break;
                         }
                     }
@@ -1236,14 +1293,14 @@ namespace Mononotonka
                         {
                             case 1: // 追加の噴水
                                 int rayCount = effect.Param.ParticleCount / 3;
-                                Ton.Particle.Play(LIGHT_RAY_PREFIX + level, effect.X, effect.Y, rayCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, LIGHT_RAY_PREFIX + level, effect.X, effect.Y, rayCount);
                                 break;
                                 
                             case 2: // さらに噴水
                                 int burstCount = effect.Param.ParticleCount / 4;
-                                Ton.Particle.Play(LIGHT_BURST_PREFIX + level, effect.X, effect.Y, burstCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, LIGHT_BURST_PREFIX + level, effect.X, effect.Y, burstCount);
                                 int sparkleCount = effect.Param.ParticleCount / 4;
-                                Ton.Particle.Play(LIGHT_SPARKLE_PREFIX + level, effect.X, effect.Y, sparkleCount);
+                                Ton.Particle.PlayOnTarget(effect.TargetName, LIGHT_SPARKLE_PREFIX + level, effect.X, effect.Y, sparkleCount);
                                 break;
                         }
                     }

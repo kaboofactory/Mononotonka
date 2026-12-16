@@ -36,6 +36,15 @@
             <p>不要なサンプルシーンやアセットは適宜削除してください。</p>
         </div>
 
+        <div class="card">
+            <h3>サンプルを実行する</h3>
+            <p><code>Mononotonka.slnx</code> を Visual Studio で開いて実行すると、01～17 のサンプル選択画面が開きます。
+                試したいサンプルをクリックするか、矢印キーで選んで Enter を押してください。
+                ゲームパッドでは方向ボタンで選び、A ボタンで開きます。</p>
+            <p>サンプルから一覧に戻るには Backspace（ゲームパッドは Back）を押します。
+                別のサンプルは一覧から選び直してください。Esc は引き続きプログラムを終了します。</p>
+        </div>
+
         <h2>2. Setup (Initialization)</h2>
         <div class="card">
             <h3>Game1.csの設定</h3>
@@ -102,6 +111,30 @@ protected override void Draw(GameTime gameTime)
     // MonoGameの基本的な描画処理を実行します
     base.Draw(gameTime);
 }</code></pre>
+        </div>
+        <h2>基本文字セットと翻訳JSONからデフォルトフォントを生成する</h2>
+        <div class="card">
+            <p>フォント名（<code>FontName</code>）、サイズ（<code>Size</code>）、字間（<code>Spacing</code>）、カーニング、スタイル、代替文字は <code>font/default.spritefont.template</code> で設定します。<code>font/default.spritefont</code> はビルドで上書きされるため直接編集しません。テンプレートの <code>CharacterRegions</code> は空のままで構いません。</p>
+            <p>フォント専用の <code>font/base-characters.json</code> には、かな・<a href="https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/index.html">常用漢字</a>・記号、ラテン文字（アクセント付き文字を含む）・ギリシャ文字・キリル文字、ホラーやファンタジーなどで使う用語を収録しています。「穢れ」「魑魅魍魎」などと同様に、追加したい用語は <code>game</code> の文字列配列に書けます。重複する文字は一度だけ収録されます。常用漢字の「𠮟」「剝」は、標準のSpriteFontと付属サンプルの書体で扱える「叱」「剥」で収録しています。</p>
+            <p><code>everyday</code> は常用漢字表の外でも日常で見かける漢字のための欄です。「喋る」「喧嘩」「頷く」「躊躇う」「咳」など、会話・暮らしと体・食べ物と自然・地名や行事の語を入れています。ゲーム用語と同様に、必要な語を文字列配列に追記できます。常用漢字表外のすべての字や、人名・地名のすべての異体字を網羅するものではありません。</p>
+            <p><code>properNames</code> には、よく見かける名字の別字体と、有名な地名に使われる表外字を収録しています。すべての人名・地名や異体字を網羅するものではありません。ゲームに実際に登場する名前は、翻訳JSONに必要な表記を入れてください。指定したフォント自体に字形がない文字は、文字セットに追加するだけでは表示できません。</p>
+            <p><code>imeSymbols</code> には、日本語IMEで「きごう」と変換すると出てくるような記号を中心に、括弧・矢印・丸数字・組文字・単位・数式記号・罫線・天気・音楽などの記号を収録しています。IMEごとの候補をすべて収録したものではありません。たとえば「①㊙㈱㍿」「㎜㎏℃」「←⇔」「∴≒」「┌┐」「♨☂♫♯」をソースに直書きできます。追加する記号は、使用するフォントに字形があるものを <code>imeSymbols</code> の対応欄へ追記してください。BMP外の絵文字や複数文字で構成される絵文字の表示には、画像の使用を推奨します。</p>
+            <p>翻訳JSONを <code>assets/data/localization</code> 以下に置きます。日本語は <code>ja-JP</code>、簡体字は <code>zh-Hans</code>、繁体字は <code>zh-Hant</code> の子フォルダーに分けられます。簡体字・繁体字は、基本セットと共通の字に加えて翻訳に登場した字だけを追加します。</p>
+            <p>通常のビルドで、MonoGameのコンテンツ処理前に、基本文字セットと全翻訳JSONの文字列<strong>値</strong>から <code>font/default.spritefont</code> を生成します。翻訳JSONがなくても、基本セットの文字はソースに直書きした文章に使えます。JSONのキーとソースコードはスキャンしません。安定した表示には、使用フォントがその文字の字形を持っている必要があります。アクセント付きの直書き文字は、合成済みの文字を使用してください。</p>
+            <p>生成内容が同じときはファイルを書き換えません。基本セットも翻訳JSONもない場合は既存設定を保持し、テンプレートに指定した代替文字も生成時に収録します。不正なJSONやBMP外の文字はビルド時に通知します。</p>
+            <p>ビルド時は、上書き指定を反映した書体を検査します。<code>TONFONT002</code> は字形がない文字の件数と先頭24文字（Unicode番号付き）を示します。文字を削除したり別の書体に切り替えたりはしません。<code>TONFONT003</code> は書体を特定できないなどの理由で検査できなかった場合です。<code>default.spritefont</code> からの相対パスまたは絶対パスで単独のTTF・OTF（Unicode cmap形式4・12）を指定してください。Windowsではインストール済みの単独TrueType書体名にも一部対応します。TTCなどの集合書体は対象外です。</p>
+            <p>入力先はMSBuildの <code>TonBaseCharacterJson</code> と <code>TonLocalizationDirectory</code> で、テンプレートの場所は <code>TonDefaultFontTemplate</code> で指定できます。既存の <code>TonLocalizationFontName</code> が指定されている場合は、テンプレートのフォント名より優先されます。全言語に必要な字形を収録した利用可能なフォントを指定してください。フォントの同梱や自動切り替えは行いません。</p>
+        </div>
+        <h2 id="multiple-fonts">複数のフォントを使い分ける</h2>
+        <div class="card">
+            <p>基本文字セットと翻訳JSONで自動生成するのは <code>font/default.spritefont</code> だけです。見出しや演出などの追加フォントは別の <code>.spritefont</code> を用意し、必要な文字範囲を指定して <code>Content/Content.mgcb</code> のビルド対象に追加します。本文用の文字をすべて含める必要はありません。文字範囲を用途に合わせて絞ることで、フォントのテクスチャ容量を抑えられます。使用する書体にも、表示したい文字の字形が必要です。</p>
+            <p>サンプルでビルド済みの <code>rounded</code> を使う場合は、コンテンツ読み込み時にパス（拡張子なし）とIDを登録します。描画・計測時に同じIDを指定し、省略すると既定フォントを使います。</p>
+            <pre><code>// コンテンツ読み込み時に登録
+Ton.Gra.LoadFont("font/rounded", "rounded");
+
+// 描画時にフォントIDを指定
+Ton.Gra.DrawText("見出し", 40, 32, fontId: "rounded");</code></pre>
+            <p><a href="class_tonmessage.html">TonMessage</a> では、スクリプト中の <code>[font:rounded]見出し[font:default]本文</code> のように、登録済みIDで書体を切り替えられます。使用言語だけでは自動で切り替わりません。</p>
         </div>
     </div>
 </body>

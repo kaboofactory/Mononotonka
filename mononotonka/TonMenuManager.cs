@@ -47,6 +47,7 @@ namespace Mononotonka
             _menuStack.Push(context);
 
             // 初期化
+            menu.ResetResult();
             menu.IsActive = true;
             menu.OnEnter?.Invoke();
         }

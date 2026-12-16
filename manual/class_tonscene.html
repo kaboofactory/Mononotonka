@@ -43,7 +43,7 @@
             <div class="method-sig">void Change(IScene nextScene, float durationOut = 0.0f, float durationIn = -1.0f,
                 Color fadeColor = default)
             </div>
-            <p>指定したシーンへ遷移します。フェードアウト→フェードインのアニメーションを伴います。</p>
+            <p>指定したシーンへ遷移します。フェードアウト→フェードインのアニメーションを伴います。暗転中の追加要求は無視します。新シーンの Initialize から明転完了までの Change は最初の1件を予約し、明転完了後に実行します。</p>
             <ul>
                 <li><code>nextScene</code>: 次のシーンのインスタンス</li>
                 <li><code>durationOut</code>: フェードアウト（暗転）にかかる時間（秒）</li>
@@ -63,7 +63,7 @@ public class TitleScene : IScene
         if (Ton.Input.IsJustPressed("A"))
         {
             // Change scene over 1.0 seconds, fading through Black
-            Ton.Scene.Change(new GameScene(), 1.0f, Color.Black);
+            Ton.Scene.Change(new GameScene(), 1.0f, fadeColor: Color.Black);
         }
     }
     public void Draw() { /* Draw Title */ }
@@ -73,6 +73,7 @@ public class TitleScene : IScene
 // In Game1.Initialize()
 // Set initial scene
 Ton.Scene.Change(new TitleScene(), 0f); // Instant change</code></pre>
+        <div class="card"><p>シーン遷移のフェードは描画時点の描画先を覆います。追加画面へ描画したあと、主画面でシーン遷移を描くときは主画面に戻してください。</p></div>
     </div>
 </body>
 

@@ -12,9 +12,6 @@ namespace Mononotonka
     {
         private string strEvent = "";
 
-        // Aボタン押下時間
-        float fHoldAButton = 0.0f;
-
         public void Initialize()
         {
             // 初期化処理開始
@@ -69,6 +66,7 @@ namespace Mononotonka
 
             // 一応クリア
             Ton.Msg.Clear();
+            Ton.Sound.UnloadAll();
 
             // 終了処理終了
             Ton.Log.Info("Scene " + this.GetType().Name + " Terminated.");
@@ -79,21 +77,6 @@ namespace Mononotonka
             // TonMessage更新
             // BボタンまたはAボタンでメッセージ進行
             Ton.Msg.Update(gameTime, Ton.Input.IsJustPressed("B"));
-
-            // Aボタン押下時間更新
-            if (Ton.Input.IsPressed("A"))
-            {
-                fHoldAButton += (float)gameTime.ElapsedGameTime.TotalSeconds;
-                if (fHoldAButton >= 1.0f)
-                {
-                    // Aボタンを1秒以上押していたら次のシーンへ移動(フェードアウト・フェードイン時間を指定可能)
-                    Ton.Scene.Change(new SampleScene06(), 0.5f, 0.5f, Color.Chocolate);
-                }
-            }
-            else
-            {
-                fHoldAButton = 0.0f;
-            }
 
             // イベントIDの取得テスト
             string eventId = Ton.Msg.GetEvent();
@@ -119,8 +102,6 @@ namespace Mononotonka
             Ton.Gra.FillRoundedRect("9-patch", 20, Ton.Game.VirtualHeight - 320
                 , Ton.Game.VirtualWidth - 40, 300, 16, 16);
 
-            // 次のシーンへ
-            Ton.Gra.DrawText("Hold the A button (Next Scene)", 700 - (int)(fHoldAButton * 400.0f), 160, 0.6f + (fHoldAButton));
 
             // イベント表示
             if (strEvent.Length > 0)

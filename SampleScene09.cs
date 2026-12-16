@@ -28,6 +28,7 @@ namespace Mononotonka
 
         public void Terminate()
         {
+            Ton.SaveLoadMenu.OnLoaded = null;
             // 終了処理開始
             Ton.Log.Info("Scene " + this.GetType().Name + " Terminating.");
 
@@ -67,15 +68,6 @@ namespace Mononotonka
                 Ton.SaveLoadMenu.Open(TonSaveLoadMode.BothDefaultSave);
             }
 
-            // Yボタン押下時間更新
-            if (Ton.Input.GetPressedDuration("Y") > 1.0f)
-            {
-                // Aボタンを1秒以上押していたら次のシーンへ移動(フェードアウト・フェードイン時間を指定可能)
-                Ton.Scene.Change(new SampleScene10(), 0.5f, 0.2f, Color.White);
-
-                // 押下時間クリア(次のシーンに影響を与えないように)
-                Ton.Input.ClearPressedDuration("Y");
-            }
         }
 
         public void Draw()
@@ -98,8 +90,6 @@ namespace Mononotonka
             Ton.Gra.DrawText("[B] Load Only", 100, y, Color.White, 0.7f); y+=30;
             Ton.Gra.DrawText("[X] Both (Save)", 100, y, Color.White, 0.7f); y+=30;
 
-            // 次のシーンへ
-            Ton.Gra.DrawText("Hold the Y button (Next Scene)", 700 - (int)(Ton.Input.GetPressedDuration("Y") * 400.0f), 160, 0.6f + (float)Ton.Input.GetPressedDuration("Y"));
         }
     }
 }

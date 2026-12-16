@@ -28,7 +28,9 @@ namespace Mononotonka
         private GamePadState _currentGamePad;
         private GamePadState _prevGamePad;
         private MouseState _currentMouse;
-        private MouseState _prevMouse;
+        private readonly MouseGesture[] _mouseGestures = new MouseGesture[5];
+        private bool _mouseInside;
+        private int _mouseWheelDelta;
 
         private float _vibrationTimer = 0f;
 
@@ -145,9 +147,12 @@ namespace Mononotonka
         /// 入力状態の更新を行います。毎フレーム呼び出してください。
         /// </summary>
         /// <param name="gameTime">時間情報</param>
-        public void Update(GameTime gameTime)
+        public void Update(GameTime gameTime) => Update(gameTime, false);
+
+        /// <summary>シーン停止中もメニューの入力とボタンの押下時間を更新します。</summary>
+        internal void Update(GameTime gameTime, bool scenePaused)
         {
-            Update(); // 状態更新
+            Update(scenePaused);
             
             // 押下時間の更新
             double elapsed = gameTime.ElapsedGameTime.TotalSeconds;
@@ -169,7 +174,10 @@ namespace Mononotonka
         /// <summary>
         /// 内部的な状態更新処理です。
         /// </summary>
-        public void Update()
+        public void Update() => Update(false);
+
+        /// <summary>シーンとメニューの切り替えを考慮して入力を取得します。</summary>
+        private void Update(bool scenePaused)
         {
             _isInputConsumed = false; // フレーム冒頭でリセット
 
@@ -179,12 +187,18 @@ namespace Mononotonka
             _prevGamePad = _currentGamePad;
             _currentGamePad = GamePad.GetState(PlayerIndex.One);
 
-            _prevMouse = _currentMouse;
+            int previousWheel = _currentMouse.ScrollWheelValue;
             _currentMouse = Mouse.GetState();
+            _mouseInside = Ton.Game == null ||
+                Ton.Game.GetScreenDestinationRect().Contains(_currentMouse.X, _currentMouse.Y);
+            bool mouseActive = IsMouseInputActive();
+            _mouseWheelDelta = MouseGesture.WheelDelta(_mouseInside, mouseActive,
+                _currentMouse.ScrollWheelValue, previousWheel);
 
-            // 非アクティブ中や復帰直後に保持されていたマウス操作が、
-            // 復帰時のJustPressedとして誤発火しないよう状態を同期する。
-            if (!IsMouseInputActive()) _prevMouse = _currentMouse;
+            for (int i = 0; i < _mouseGestures.Length; i++)
+                _mouseGestures[i].Update(
+                    GetMouseButtonState(_currentMouse, (MouseButton)i) == ButtonState.Pressed,
+                    _mouseInside, mouseActive, scenePaused);
 
             
             // 接続状態変化ログ
@@ -317,8 +331,8 @@ namespace Mononotonka
         /// </summary>
         public Vector2 GetMousePosition()
         {
-            var mouseState = Mouse.GetState();
-            return Ton.Game.ConvertWindowToVirtual(new Vector2(mouseState.X, mouseState.Y));
+            var position = new Vector2(_currentMouse.X, _currentMouse.Y);
+            return Ton.Game == null ? position : Ton.Game.ConvertWindowToVirtual(position);
         }
 
         /// <summary>
@@ -327,8 +341,7 @@ namespace Mononotonka
         /// <returns>ホイール差分。上方向なら正、下方向なら負。</returns>
         public int GetMouseWheelDelta()
         {
-            if (_isInputConsumed || !IsMouseInputActive()) return 0;
-            return _currentMouse.ScrollWheelValue - _prevMouse.ScrollWheelValue;
+            return _isInputConsumed ? 0 : _mouseWheelDelta;
         }
 
         /// <summary>
@@ -388,8 +401,7 @@ namespace Mononotonka
         /// </summary>
         public bool IsMousePressed(MouseButton button)
         {
-            if (_isInputConsumed || !IsMouseInputActive()) return false;
-            return GetMouseButtonState(_currentMouse, button) == ButtonState.Pressed;
+            return !_isInputConsumed && GetMouseGesture(button).Held;
         }
 
         /// <summary>
@@ -397,9 +409,7 @@ namespace Mononotonka
         /// </summary>
         public bool IsMouseJustPressed(MouseButton button)
         {
-            if (_isInputConsumed || !IsMouseInputActive()) return false;
-            return GetMouseButtonState(_currentMouse, button) == ButtonState.Pressed &&
-                   GetMouseButtonState(_prevMouse, button) == ButtonState.Released;
+            return !_isInputConsumed && GetMouseGesture(button).JustPressed;
         }
 
         /// <summary>
@@ -407,10 +417,22 @@ namespace Mononotonka
         /// </summary>
         public bool IsMouseJustReleased(MouseButton button)
         {
-            if (_isInputConsumed || !IsMouseInputActive()) return false;
-            return GetMouseButtonState(_currentMouse, button) == ButtonState.Released &&
-                   GetMouseButtonState(_prevMouse, button) == ButtonState.Pressed;
+            return !_isInputConsumed && GetMouseGesture(button).JustReleased;
         }
+
+        /// <summary>Reports an accepted press released inside the game area. Use for click completion.</summary>
+        public bool IsMouseJustReleasedInside(MouseButton button)
+            => !_isInputConsumed && GetMouseGesture(button).JustReleasedInside;
+
+        /// <summary>Reports focus loss interrupting an accepted press. End any drag without committing it.</summary>
+        public bool IsMouseJustCanceled(MouseButton button)
+            => GetMouseGesture(button).JustCanceled;
+
+        /// <summary>Checks whether the sampled pointer is inside the game area, excluding letterboxing.</summary>
+        public bool IsMouseInsideScreen() => _mouseInside;
+
+        private MouseGesture GetMouseGesture(MouseButton button)
+            => (uint)button < (uint)_mouseGestures.Length ? _mouseGestures[(int)button] : default;
 
         /// <summary>
         /// マウス操作を受け付けられるウィンドウ状態かを判定します。

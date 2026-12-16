@@ -110,12 +110,14 @@
 
         <h2>Methods</h2>
         <div class="card">
-            <div class="method-sig">Texture2D LoadTexture(string path, string keyName, string contentId = "Default")
+            <div class="method-sig">Texture2D LoadTexture(string path, string name, string contentId = "Default")
             </div>
-            <p>画像を読み込み、キャッシュします。</p>
+            <p>画像を読み込み、キャッシュします。登録名は全グループ・仮想画面で共通です。</p>
+            <p>同じ登録名を使う場合は、初回と同じパスとグループを指定してください。登録名とグループIDは大文字・小文字を区別せず、パスは Windows のみ大文字・小文字を区別せずに比較します。
+                別パス・別グループや仮想画面との重複は <code>InvalidOperationException</code> となり、既存の登録や自動解放までの残り時間は変わりません。</p>
             <ul>
                 <li><code>path</code>: コンテンツパス（Content/image/からの相対パス、拡張子なし）</li>
-                <li><code>keyName</code>: 登録名（必須）</li>
+                <li><code>name</code>: 登録名（必須）</li>
                 <li><code>contentId</code>: コンテンツグループID。指定したIDごとにリソースがグループ化されます。"Default"グループは自動解放されません。(既定値 "Default")
                 </li>
             </ul>
@@ -202,7 +204,7 @@
         <div class="card">
             <div class="method-sig">void DrawBackgroundToBackBuffer(string imageName, TonDrawParam param = null)</div>
             <p>本画面（バックバッファ）に背景描画を予約します。<br>
-                実際の描画はフレーム終端の転送処理時に行われ、仮想画面の描画とは別レイヤーとして扱われます。</p>
+                実際の描画はフレーム終端の転送処理時に行われ、フィルターが複数でも、最後の画面クリア後に背景を一度だけ描き、その上にフィルターを適用した仮想画面を重ねます。</p>
             <ul>
                 <li><code>imageName</code>: 画像の登録ID</li>
                 <li><code>param</code>: 描画オプション（色や反転など）</li>
@@ -433,7 +435,7 @@
             <div class="method-sig">void CreateRenderTarget(string targetName, int width, int height)</div>
             <p>新しいレンダーターゲット（オフスクリーン描画領域）を作成します。<br>
                 登録した <code>targetName</code> は、<code>Draw</code> メソッドなどの <code>imageName</code>
-                としてそのまま指定でき、テクスチャとして描画可能です。</p>
+                としてそのまま指定でき、テクスチャとして描画可能です。同名の仮想画面は再作成されますが、登録済みの画像と同名の場合は <code>InvalidOperationException</code> になります。</p>
             <ul>
                 <li><code>targetName</code>: レンダーターゲット（画像）の登録ID</li>
                 <li><code>width</code>, <code>height</code>: サイズ</li>
@@ -496,7 +498,7 @@ if (player.IsDamaged)
 Ton.Gra.DrawBackgroundToBackBuffer("landscape");
 
 // Simple Draw at (100, 100). Size assumed 32x32 from src(0,0).
-var tex = Ton.Gra.LoadTexture("player", "player"); // LoadTexture returns cached texture if already loaded
+var tex = Ton.Gra.LoadTexture("image/player", "player"); // LoadTexture returns cached texture if already loaded
 if (tex != null)
 {
     Ton.Gra.Draw("player", 100, 100, 0, 0, tex.Width, tex.Height);
@@ -557,6 +559,26 @@ Ton.Gra.Draw("EffectLayer", 100, 100, 0, 0, Ton.Gra.GetTextureWidth("EffectLayer
 Ton.Gra.SetBlendState(TonBlendState.Additive);
 Ton.Gra.Draw("sparkle", 400, 200, 0, 0, 16, 16);
 Ton.Gra.SetBlendState(TonBlendState.AlphaBlend); // Revert</code></pre>
+        <h2>コンテンツグループの期限更新</h2>
+        <div class="card">
+            <div class="method-sig">bool TouchContentGroup(string contentId)</div>
+            <p>画像の自動解放は画像ごとではなく、所属グループごとに判定します。グループ内の画像を1枚ロード・参照すると、まだ表示していない同グループの画像も含めて期限を更新します。</p>
+            <p>同じ場面でもグループ内の画像を長く参照しない区間では、ゲームスレッドで <code>Ton.Gra.TouchContentGroup("Stage1")</code> を期限前に呼んでください。登録済みグループなら <code>true</code>、未登録なら <code>false</code>。この操作はロードも再ロードもしません。<code>Default</code> は大文字・小文字を問わず自動解放の対象外です。</p>
+        </div>
+
+        <h2>画像グリフで数字や記号を描く</h2>
+        <div class="card">
+            <p>等幅のマスに文字を並べた画像をロードし、実際の並び順で登録します。数字以外も、画像に用意した文字を任意に並べられます。カンマや符号を使う場合は、対応するマスも登録します。</p>
+            <pre><code>Ton.Gra.RegisterGlyphs("score", "digits", 24, 32, "0123456789,+-");
+Ton.Gra.DrawNumber("score", 12345, 20, 20, group: true, showPlus: true, spacing: 2);</code></pre>
+            <p>この例は <code>+12,345</code> を描きます。<code>DrawGlyphText</code> で任意の文字列を描画し、<code>MeasureGlyphText</code> で末尾の字間を含まないサイズを取得できます。複数行のアトラスは <code>columns</code>、切り出し起点とマス間の余白は <code>sourceX</code>、<code>sourceY</code>、<code>sourceGapX</code>、<code>sourceGapY</code> で指定できます。未登録文字があれば途中まで描かずにエラーになります。登録を外すには <code>UnregisterGlyphs</code> を使います。</p>
+        </div>
+
+        <h2>複数の仮想画面と座標</h2>
+        <div class="card">
+            <p><code>SetRenderTarget("Sub")</code> 中は、左上が <code>(0, 0)</code> のその画面の座標で描画します。<code>CurrentTargetName</code>、<code>CurrentTargetWidth</code>、<code>CurrentTargetHeight</code> で現在の描画先、<code>TryGetRenderTargetSize</code> で指定画面の寸法を取得できます。</p>
+            <p>描画先を選んでも、<code>Ton.Game.VirtualWidth/Height</code> や <code>Ton.Input.GetMousePosition()</code> は主画面を基準とします。主画面に <code>DrawEx</code> で合成した追加画面をクリック判定するには、描画時と同じ引数で <code>TryGetTexturePointFromDrawEx</code> を使います。逆向きの変換は <code>TryGetDrawExPointFromTexture</code> を使います。描画後は <code>SetRenderTarget()</code> で主画面に戻してください。</p>
+        </div>
     </div>
 </body>
 

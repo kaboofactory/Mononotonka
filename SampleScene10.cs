@@ -57,6 +57,8 @@ namespace Mononotonka
 
             // 画面フィルタをクリアする
             Ton.Gra.ClearScreenFilter();
+            Ton.Gra.ClearScreenFilter("SubLayer");
+            Ton.Gra.ReleaseRenderTarget("SubLayer");
 
             // 永続的に使用しないリソースはここでアンロード(UnloadTexture()など)してください(自動解放を待ちたくない場合)
 
@@ -83,10 +85,6 @@ namespace Mononotonka
                 }
             }
 
-            if(Ton.Input.GetPressedDuration("A") > 1.0f)
-            {
-                Ton.Scene.Change(new SampleScene11(), 0.5f, 0.2f, Color.White);
-            }
         }
 
         public void Draw()
@@ -368,8 +366,6 @@ namespace Mononotonka
                 , Ton.Game.IsFullScreen, Ton.Game.VirtualWidth, Ton.Game.VirtualHeight);
             Ton.Gra.DrawText(str, 10, Ton.Game.VirtualHeight - 30, 0.6f);
 
-            // 次のシーンへ
-            Ton.Gra.DrawText("Hold the A button (Next Scene)", 700 - (int)(Ton.Input.GetPressedDuration("A") * 400.0f), 160, 0.6f + (float)Ton.Input.GetPressedDuration("A"));
         }
     }
 }

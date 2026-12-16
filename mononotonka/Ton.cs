@@ -130,7 +130,7 @@ namespace Mononotonka
             bool isMenuOpen = configmenu.IsOpen() || saveload.IsOpen();
 
             game.Update(gameTime);
-            input.Update(gameTime);
+            input.Update(gameTime, isMenuOpen);
             sound.ApplyWindowActivityState(game.GetWindowActivityState());
             sound.Update(gameTime); // 音は止めない
 

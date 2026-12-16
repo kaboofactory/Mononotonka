@@ -194,6 +194,9 @@ Ton.Magic.Fire(400, 300, MagicLevel.Firaga);</code></pre>
                 </tr>
             </tbody>
         </table>
+        <h2>追加の仮想画面で魔法エフェクトを使う</h2>
+        <p>追加画面名を指定して <code>Ton.Magic.FireOnTarget("Sub", 60, 40, 1)</code> のように呼びます。対応する <code>IceOnTarget</code>、<code>WindOnTarget</code>、<code>EarthOnTarget</code>、<code>HealOnTarget</code>、<code>PoisonOnTarget</code>、<code>LightOnTarget</code> も同様です。遅れて出る粒子も指定画面に所属します。</p>
+        <p>描画時は <code>Ton.Gra.SetRenderTarget("Sub")</code> の後に <code>Ton.Particle.Draw()</code> を呼び、主画面へ戻してから追加画面を合成します。座標は追加画面の左上が <code>(0, 0)</code> です。</p>
     </div>
 </body>
 

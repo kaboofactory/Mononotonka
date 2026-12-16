@@ -107,7 +107,7 @@ namespace Mononotonka
                 out _lastTexturePoint);
 
             // 左クリック中かつテクスチャ上を指している間だけ、点を追加します。
-            if (_isMouseOnTexture && Ton.Input.IsMousePressed(MouseButton.Left))
+            if (Ton.Input.IsMouseInsideScreen() && _isMouseOnTexture && Ton.Input.IsMousePressed(MouseButton.Left))
             {
                 Vector2 localPoint = new Vector2(
                     (_lastTexturePoint.X - _sourceX) + 0.5f,
@@ -123,10 +123,6 @@ namespace Mononotonka
             }
 
             // Aボタン長押しでシーン先頭へ戻ります。
-            if (Ton.Input.GetPressedDuration("A") > 1.0f)
-            {
-                Ton.Scene.Change(new SampleScene01(), 0.5f, 0.2f, Color.DeepSkyBlue);
-            }
         }
 
         /// <summary>
@@ -139,7 +135,7 @@ namespace Mononotonka
 
             Ton.Gra.DrawText("SampleScene17: Reverse Mapping Test", 20, 20, Color.White, 0.7f);
             Ton.Gra.DrawText("Hold Left Click on rotating square to paint.", 20, 55, Color.Gainsboro, 0.5f);
-            Ton.Gra.DrawText("B: Clear  Hold A: Back to Scene01  (Generated 512x512)", 20, 80, Color.Gainsboro, 0.5f);
+            Ton.Gra.DrawText("B: Clear  (Generated 512x512)", 20, 80, Color.Gainsboro, 0.5f);
 
             Ton.Gra.DrawEx(_textureName, _drawCenter.X, _drawCenter.Y, _sourceX, _sourceY, _sourceWidth, _sourceHeight, _drawParam);
 
@@ -164,8 +160,6 @@ namespace Mononotonka
             Vector2 mousePosition = Ton.Input.GetMousePosition();
             Ton.Gra.Draw("coin_animation", (int)(mousePosition.X - 31.0f), (int)(mousePosition.Y - 32.0f), CURSOR_SOURCE_X, CURSOR_SOURCE_Y, CURSOR_SIZE, CURSOR_SIZE);
 
-            // 次のシーンへ
-            Ton.Gra.DrawText("Hold the A button (Next Scene)", 700 - (int)(Ton.Input.GetPressedDuration("A") * 400.0f), 160, 0.6f + (float)Ton.Input.GetPressedDuration("A"));
 
         }
 

@@ -10,8 +10,6 @@ namespace Mononotonka
     {
         private string _statusMessage = "Ready.";
         private int _sePlayCount = 0;
-        private float _holdRButton = 0.0f;
-
         public void Initialize()
         {
             Ton.Log.Info("Scene " + this.GetType().Name + " Initializing.");
@@ -44,18 +42,6 @@ namespace Mononotonka
             }
 
             // R長押しで次シーンへ
-            if (Ton.Input.IsPressed("R"))
-            {
-                _holdRButton += (float)gameTime.ElapsedGameTime.TotalSeconds;
-                if (_holdRButton >= 1.0f)
-                {
-                    Ton.Scene.Change(new SampleScene09(), 0.5f, 0.5f, Color.Red);
-                }
-            }
-            else
-            {
-                _holdRButton = 0.0f;
-            }
 
             // SE再生テスト
             if (Ton.Input.IsJustPressed("X"))
@@ -125,7 +111,6 @@ namespace Mononotonka
             Ton.Gra.DrawText("[A] Toggle SE Manual Mute   [L] Toggle BGM Manual Mute", 40, 460, 0.65f);
             Ton.Gra.DrawText("Set 'Mute In Background' ON in Config, then Alt+Tab to verify mute.", 40, 500, 0.65f);
 
-            Ton.Gra.DrawText("Hold the R button (Next Scene)", 700 - (int)(_holdRButton * 400.0f), 620, 0.6f + (_holdRButton));
         }
 
         /// <summary>

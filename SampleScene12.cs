@@ -61,10 +61,6 @@ namespace Mononotonka
         {
             // TODO: ここに更新処理を記述
 
-            if (Ton.Input.GetPressedDuration("A") > 1.0f)
-            {
-                Ton.Scene.Change(new SampleScene13(), 0.5f, 0.2f, Color.Gold);
-            }
 
             if(Ton.Input.IsJustPressed("B"))
             {
@@ -119,8 +115,6 @@ namespace Mononotonka
                 Ton.Gra.Draw("Group3-3", 300, 450);
             }
 
-            // 次のシーンへ
-            Ton.Gra.DrawText("Hold the A button (Next Scene)", 700 - (int)(Ton.Input.GetPressedDuration("A") * 400.0f), 160, 0.6f + (float)Ton.Input.GetPressedDuration("A"));
         }
     }
 }

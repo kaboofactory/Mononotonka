@@ -14,9 +14,6 @@ namespace Mononotonka
         // メニュー画面管理クラス
         private TonMenuManager _menuManager;
 
-        // Yボタン押下時間
-        float fHoldYButton = 0.0f;
-
         // UIステータス
         private string _logText = "";
         private string _helpText = "";
@@ -62,21 +59,6 @@ namespace Mononotonka
 
         public void Update(GameTime gameTime)
         {
-            // Yボタン押下時間更新
-            if (Ton.Input.IsPressed("Y"))
-            {
-                fHoldYButton += (float)gameTime.ElapsedGameTime.TotalSeconds;
-                if (fHoldYButton >= 1.0f)
-                {
-                    // Yボタンを1秒以上押していたら次のシーンへ移動(フェードアウト・フェードイン時間を指定可能)
-                    Ton.Scene.Change(new SampleScene07(), 0.5f, 0.5f, Color.ForestGreen);
-                }
-            }
-            else
-            {
-                fHoldYButton = 0.0f;
-            }
-
             // メニューの入力制御などはマネージャーに一任する
             // スタックトップのメニューのみが操作を受け付ける
             _menuManager.Update();
@@ -119,8 +101,6 @@ namespace Mononotonka
                 }
             });
 
-            // 次のシーンへ
-            Ton.Gra.DrawText("Hold the Y button (Next Scene)", 700 - (int)(fHoldYButton * 400.0f), 70, 0.6f + (fHoldYButton));
 
             // ログ表示
             Ton.Gra.DrawText(_logText, 20, 360, Color.Yellow);

@@ -62,6 +62,7 @@ namespace Mononotonka
         private class Particle
         {
             public bool Active;
+            public string TargetName;
             public Vector2 Position;
             public Vector2 Velocity;
             public float Life;     // 残り生存時間 (秒)
@@ -105,16 +106,23 @@ namespace Mononotonka
         /// <param name="count">発生個数</param>
         public void Play(string name, float x, float y, int count = 1)
         {
+            PlayOnTarget(Ton.Gra.CurrentTargetName, name, x, y, count);
+        }
+
+        /// <summary>指定した仮想画面のローカル座標に粒子を発生させます。主画面は null。追加画面では合成前に Draw を呼びます。</summary>
+        public void PlayOnTarget(string targetName, string name, float x, float y, int count = 1)
+        {
+            if (targetName != null && !Ton.Gra.HasRenderTarget(targetName)) return;
             if (!_params.ContainsKey(name)) return;
             var param = _params[name];
 
             for (int i = 0; i < count; i++)
             {
-                Spawn(param, x, y);
+                Spawn(param, x, y, targetName);
             }
         }
 
-        private void Spawn(TonParticleParam param, float x, float y)
+        private void Spawn(TonParticleParam param, float x, float y, string targetName)
         {
             // 未使用のパーティクルを探して再利用
             Particle p = null;
@@ -129,6 +137,7 @@ namespace Mononotonka
             if (p == null) return; // プールが一杯なら生成しない
 
             p.Active = true;
+            p.TargetName = targetName;
             p.Param = param;
             p.Position = new Vector2(x, y);
             
@@ -213,17 +222,19 @@ namespace Mononotonka
         /// </summary>
         public void Draw()
         {
+            // 追加画面の粒子は主画面の自動描画には重ねない。
+            string targetName = Ton.Gra.CurrentTargetName;
             // 1. 影レイヤーを先に描画（通常合成、暗い色で大きめ）
             foreach (var p in _pool)
             {
-                if (!p.Active || !p.Param.HasShadow) continue;
+                if (!p.Active || !string.Equals(p.TargetName, targetName, StringComparison.OrdinalIgnoreCase) || !p.Param.HasShadow) continue;
                 DrawParticleShadow(p);
             }
 
             // 2. 通常合成のパーティクルを描画
             foreach (var p in _pool)
             {
-                if (!p.Active || p.Param.IsAdditive) continue;
+                if (!p.Active || !string.Equals(p.TargetName, targetName, StringComparison.OrdinalIgnoreCase) || p.Param.IsAdditive) continue;
                 DrawParticle(p);
             }
             
@@ -235,7 +246,7 @@ namespace Mononotonka
             
             foreach (var p in _pool)
             {
-                if (!p.Active || !p.Param.IsAdditive) continue;
+                if (!p.Active || !string.Equals(p.TargetName, targetName, StringComparison.OrdinalIgnoreCase) || !p.Param.IsAdditive) continue;
                 DrawParticle(p);
             }
             

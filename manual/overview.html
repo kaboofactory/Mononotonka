@@ -101,7 +101,7 @@
                     </li>
                     <li><strong>カスタムグループ (自動解放):</strong>
                         <code>"Stage1"</code>, <code>"Battle"</code> など、任意の名前でグループ化できます。<br>
-                        これらのグループに所属する全てのリソースに対して、<strong>一定時間（デフォルト: 300秒 =
+                        画像はグループ内のどれか1枚を使うと、所属画像全体の期限を更新します。グループ全体に対して、<strong>一定時間（デフォルト: 300秒 =
                             5分）アクセスがないと、自動的にメモリから解放（キャッシュアウト）されます。</strong><br>
                         タイムアウト時間は <code>Ton.Gra.SetCacheTimeout(seconds)</code> /
                         <code>Ton.Sound.SetCacheTimeout(seconds)</code> で変更可能です。
@@ -113,6 +113,7 @@
                 <ul>
                     <li>とりあえずずっと使うやつ → <code>LoadTexture("path", "key")</code> (Default)</li>
                     <li>その場面だけで使うやつ → <code>LoadTexture("path", "key", "SceneName")</code></li>
+                    <li>表示していない間も画像を保持 → <code>Ton.Gra.TouchContentGroup("SceneName")</code> でグループの期限を更新（ロードはしません）</li>
                     <li>シーン遷移時 → <code>Unload("SceneName")</code> を呼ぶか、放置して自動解放を待つ</li>
                 </ul>
             </div>

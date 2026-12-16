@@ -115,7 +115,8 @@ namespace Mononotonka
                     MsgSpeed = _msgSpeeds[_msgSpeedIndex],
                     MuteWhenInactive = Ton.Sound.GetMuteWhenInactive()
                 };
-                Ton.Storage.Save(CONFIG_FILENAME, data);
+                // 保存できなかった場合は変更を保持し、次に閉じるときに再試行します。
+                if (!Ton.Storage.TrySave(CONFIG_FILENAME, data)) return;
                 _isDirty = false;
                 Ton.Log.Info($"ConfigMenu: Saved {CONFIG_FILENAME}");
                 Ton.Log.Info($"[Config] Res: {data.Width}x{data.Height}, Full: {data.IsFullScreen}, Master: {data.MasterVolume:F2}, BGM: {data.BgmVolume:F2}, SE: {data.SeVolume:F2}, MsgSpeed: {data.MsgSpeed}, MuteInBg: {data.MuteWhenInactive}");
@@ -265,8 +266,8 @@ namespace Mononotonka
             if (!_isOpen) return;
 
             // オーバーレイ（暗くする）
-            int w = Ton.Game.VirtualWidth;
-            int h = Ton.Game.VirtualHeight;
+            int w = Ton.Gra.CurrentTargetWidth;
+            int h = Ton.Gra.CurrentTargetHeight;
             Ton.Gra.FillRect(10, 10, w - 20, h - 20, new Color(0, 0, 0, 180));
 
             // メニュータイトル
