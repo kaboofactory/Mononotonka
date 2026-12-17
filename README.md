@@ -22,7 +22,7 @@ Mononotonkaは、MonoGame向けの2Dゲーム開発に特化したラッパー�
 
 ## サンプルを試す
 
-`Mononotonka.slnx` を Visual Studio で開いて実行すると、01～17 のサンプル選択画面が開きます。
+`Mononotonka.slnx` を Visual Studio で開いて実行すると、01～19 のサンプル選択画面が開きます。
 マウスでクリックするか、矢印キーで選んで Enter を押します。ゲームパッドは方向ボタンで選び、A ボタンで開きます。
 サンプルから一覧に戻るには Backspace（ゲームパッドは Back）、プログラムを終了するには Esc を押します。
 

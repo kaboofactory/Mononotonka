@@ -117,6 +117,8 @@
                     <td>Space</td>
                     <td>Back</td>
                 </tr>
+                <tr><td>L3</td><td>なし</td><td>LeftStick（左スティック押し込み）</td></tr>
+                <tr><td>R3</td><td>なし</td><td>RightStick（右スティック押し込み）</td></tr>
             </tbody>
         </table>
 
@@ -168,8 +170,25 @@
             </ul>
         </div>
         <div class="card">
-            <div class="method-sig">Vector2 GetVector()</div>
-            <p>方向入力（矢印キー、十字キー、左スティック）を統合したベクトル(-1.0～1.0)を取得します。</p>
+            <div class="method-sig">Vector2 GetLeftStick()</div>
+            <p>プレイヤー1の左スティックだけを取得します。右が X 正、上が Y 正で、各軸は -1～1 です。方向キーと合成せず、MonoGame のデッドゾーン処理後の傾きを使えます。未接続時と入力消費後はゼロです。</p>
+            <pre><code>Vector2 stick = Ton.Input.GetLeftStick();
+float steering = stick.X; // 左は負、右は正
+float throttle = Math.Max(0f, stick.Y); // 上に倒すほど加速</code></pre>
+        </div>
+        <div class="card">
+            <div class="method-sig">Vector2 GetRightStick()</div>
+            <p>プレイヤー1の右スティックだけを取得します。右が X 正、上が Y 正で、未接続時と入力消費後はゼロです。<code>GetVector()</code> には合成しません。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">Vector2 GetVector(bool useArrowKeys = true, bool useDPad = true, bool useLeftStick = true)</div>
+            <p>矢印キー・十字キー・左スティックのうち、使いたい入力だけを指定できます。指定しない入力元はすべて有効で、無効にするものだけ <code>false</code> を指定します。方向キー・方向ボタンを再割り当てした場合は、登録したキーやボタンを使います。</p>
+            <pre><code>Vector2 all = Ton.Input.GetVector();
+Vector2 noKeyboard = Ton.Input.GetVector(useArrowKeys: false);
+Vector2 padOnly = Ton.Input.GetVector(useArrowKeys: false, useLeftStick: false);
+Vector2 stickOnly = Ton.Input.GetVector(useArrowKeys: false, useDPad: false);</code></pre>
+            <p>どの入力元も右が X 正、下が Y 正で、長さは最大 1 です。以前の <code>GetVector()</code> は左スティックの上下だけ逆でしたが、現在は矢印キー・十字キーと同じ向きです。上が Y 正の値が必要なときは <code>GetLeftStick()</code> を使ってください。</p>
+            <p>既存の <code>GetVector(includeKeyboard: false)</code> または <code>GetVector(false)</code> も使えます。どちらも十字キーと左スティックだけを有効にします。</p>
         </div>
         <div class="card">
             <div class="method-sig">Vector2 GetMousePosition()</div>

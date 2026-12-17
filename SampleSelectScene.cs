@@ -7,7 +7,7 @@ namespace Mononotonka
     internal sealed class SampleSelectScene : IScene
     {
         private const int Columns = 2;
-        private const int Left = 64, Top = 120, Width = 560, Height = 48, Gap = 16, RowStep = 57;
+        private const int Left = 64, Top = 120, Width = 560, Height = 48, Gap = 16, RowStep = 52;
         private static readonly (string Title, Type Type, Func<IScene> Create)[] Samples =
         {
             ("フォント・入力・描画", typeof(SampleScene01), () => new SampleScene01()),
@@ -27,6 +27,8 @@ namespace Mononotonka
             ("リボン・稲妻", typeof(SampleScene15), () => new SampleScene15()),
             ("魔法エフェクト", typeof(SampleScene16), () => new SampleScene16()),
             ("座標逆変換・お絵描き", typeof(SampleScene17), () => new SampleScene17()),
+            ("立体テストコース", typeof(SampleScene18), () => new SampleScene18()),
+            ("浮島ジャンプ", typeof(SampleScene19), () => new SampleScene19()),
         };
 
         private int _selected;
@@ -55,7 +57,8 @@ namespace Mononotonka
             if (Ton.Input.IsJustPressed("Left") && _selected % Columns != 0) _selected--;
             else if (Ton.Input.IsJustPressed("Right") && _selected % Columns == 0 && _selected + 1 < Samples.Length) _selected++;
             else if (Ton.Input.IsJustPressed("Up") && _selected >= Columns) _selected -= Columns;
-            else if (Ton.Input.IsJustPressed("Down") && _selected + Columns < Samples.Length) _selected += Columns;
+            else if (Ton.Input.IsJustPressed("Down") && _selected / Columns < (Samples.Length - 1) / Columns)
+                _selected = Math.Min(_selected + Columns, Samples.Length - 1);
 
             if (Ton.Input.IsJustPressed("A") || Ton.Input.IsJustPressed("Start"))
             {

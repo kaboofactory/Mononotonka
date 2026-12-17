@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class: TonGraphics3D</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="page-content">
+        <h1>Class: TonGraphics3D</h1>
+        <h2>箱をボールに替えてみよう</h2>
+        <p><a href="three_d.html#first-box">最初の箱の例</a>で、形を用意するのが <code>Ton.G3D</code>、用意した形を画面に映すのが <a href="class_renderpass3d.html">pass.Draw</a> です。まずは Initialize の <code>_box = ...</code> の行だけを替えます。</p>
+        <pre><code>_box = Ton.G3D.CreateSphere(0.5f, Color.Gold);</code></pre>
+        <p>箱と同じ高さの球が映ります。球は中心から表面までの距離（半径）を指定するので、直径1 mなら半径は0.5 mです。変数名が _box のままでも形は変わります。</p>
+        <h3>作りたい物で選ぶ</h3>
+        <p>下から1行だけ選んで試します。床は真横からだと線のように見えるので、カメラを斜め上に動かしてください。</p>
+        <pre><code>_box = Ton.G3D.CreateBox(new Vector3(2, 1, 1), Color.Gold); // 幅2 mの箱
+_box = Ton.G3D.CreatePlane(new Vector2(4, 3), Color.Green); // 幅4 m、奥行き3 mの床
+_box = Ton.G3D.CreateCylinder(1f, 0.2f, Color.Gray);       // 丸い足場
+_box = Ton.G3D.CreateCone(0.5f, 1f, Color.Red);           // 目印のコーン</code></pre>
+        <h3>自分で描いた形や画像を使いたいとき</h3>
+        <p>三角形の角を「頂点」と呼びます。<code>CreateMesh</code> には頂点と、結ぶ順番を渡します。次は Initialize で箱の代わりに三角形を作る例です。ファイル先頭に <code>using Microsoft.Xna.Framework.Graphics;</code> を追加します。</p>
+        <pre><code>var corners = new VertexPositionNormalTexture[] {
+    new(new Vector3(-1, -1, 0), Vector3.Backward, new Vector2(0, 1)),
+    new(new Vector3(0, 1, 0), Vector3.Backward, new Vector2(.5f, 0)),
+    new(new Vector3(1, -1, 0), Vector3.Backward, new Vector2(1, 1))
+};
+_box = Ton.G3D.CreateMesh(corners, new[] { 0, 1, 2 }, Color.Gold);</code></pre>
+        <p>各頂点に、位置、表面の向き、画像のどの部分を貼るかを指定しました。番号は0から始まります。画像そのものを色の配列から作る例は <a href="class_renderpass3d.html">看板を描く例</a> にあります。</p>
+        <p>すでに作った木や看板の画像がある場合は、コンテンツとしてビルドした後に次のように読み込みます。これらは登録名の例です。読み込んだものはシーンの変数に保管し、最後にそれぞれ Dispose します。</p>
+        <pre><code>var tree = Ton.G3D.LoadModel("models/tree");
+var sign = Ton.G3D.LoadTexture("images/sign");</code></pre>
+        <hr>
+        <p><code>Ton.G3D</code> から使う3D描画サービスです。形状の作成、静的モデル・画像の読込、深度付き描画パスの開始を担当します。座標と寸法はメートルです。</p>
+        <h2>描画サービス</h2>
+        <div class="card">
+            <div class="method-sig">static TonGraphics3D CreateStandalone(Game game)</div>
+            <p>Tonを使わないホスト向け。GraphicsDevice作成後のMonoGameホストを渡します。戻り値は呼び出し側所有です。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">RenderPass3D Begin(Camera3D camera, RenderSettings3D? settings = null)</div>
+            <p>現在の描画先の寸法と開始時点のカメラで <a href="class_renderpass3d.html">RenderPass3D</a> を開きます。<code>settings</code> は背景色・照明・フォグの設定です。省略時は既定値が使われます。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">void Dispose()</div>
+            <p>独立サービスの描画資源を解放します。Ton.G3Dはホストが管理するので、利用側は解放しません。</p>
+        </div>
+        <h2>メッシュとコンテンツ</h2>
+        <div class="card">
+            <div class="method-sig">Mesh3D CreateBox(Vector3 size, Color color)</div>
+            <p>原点を中心とする箱。sizeはX・Y・Z各軸の全長（有限の正数）、colorは基本色です。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">Mesh3D CreatePlane(Vector2 size, Color color)</div>
+            <p>原点を中心とする、上面が+Yを向く平面。sizeはX方向の幅とZ方向の奥行き（有限の正数）、colorは基本色です。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">Mesh3D CreateSphere(float radius, Color color, int segments = 16)</div>
+            <p>原点を中心とする球。radiusは有限の正数、segmentsは赤道の分割数（4以上の偶数）、colorは基本色です。緯度方向の分割数はsegmentsの半分です。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">Mesh3D CreateCylinder(float radius, float height, Color color, int segments = 16)</div>
+            <p>Y 軸に沿った両端が閉じた円柱。原点が中心です。radius は半径、height は全高（ともに正の有限値、m）、color は基本色、segments は円周分割数（3～65536）です。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">Mesh3D CreateCone(float radius, float height, Color color, int segments = 16)</div>
+            <p>上端が頂点、下端が底面の円錐。寸法と分割数は円柱と同じ指定です。高さの中央が原点なので、底を床に置くには床から高さの半分だけ持ち上げます。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">Texture3D CreateTexture(int width, int height, ReadOnlySpan&lt;Color&gt; pixels)</div>
+            <p>幅×高さの画素を左上から行順で渡す専有画像です。乗算済みアルファを使い、初期化時に作って描画パス外で Dispose します。コースの市松模様などをコードから作れます。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">Mesh3D CreateMesh(ReadOnlySpan&lt;VertexPositionNormalTexture&gt; vertices, ReadOnlySpan&lt;int&gt; indices, Color? color = null)</div>
+            <p>位置・単位法線・UVを持つ頂点と、0始まりのインデックス（3個で1面）から静的メッシュを作ります。頂点とインデックスは呼び出し中にコピーされ、外積 (b−a)×(c−a) の向きが表です。空・不正な法線や添字・縮退面などは例外になります。基本色の既定は白です。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">Model3D LoadModel(string assetName)</div>
+            <p>コンテンツパイプラインで変換済みの静的モデルを借ります。Content基準の拡張子なし論理名（例：3d/courses/ridge/visual）を渡します。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">Texture3D LoadTexture(string assetName)</div>
+            <p>同じ規則の論理名で2D画像を借ります。絶対パスや親階層参照は使用できません。読込不能時はContentLoadExceptionです。</p>
+        </div>
+        <p>すべての操作は描画スレッドで行います。資源を作成・読込するのはパスを開く前です。パスは入れ子にできません。閉じると元の描画先へ合成されるので、通常の2D UIはその後に描きます。<code>Ton.Gra.SetRenderTarget</code> で選択した追加仮想画面にも描けます。</p>
+        <p><code>Mesh3D.Dispose()</code> は専有GPUバッファを解放します。<code>Model3D.Dispose()</code> と LoadTexture で得た画像の <code>Texture3D.Dispose()</code> は自分の借用だけを終了し、共有資源はサービス側が管理します。<code>Texture3D</code> はMonoGameの同名のボリュームテクスチャ型とは別です。いずれも開いているパスから参照中の資源は解放できません。</p>
+        <h2>使用例：箱を描く</h2>
+        <pre><code>// シーン初期化時
+box = Ton.G3D.CreateBox(new Vector3(2f, 1f, 3f), Color.Gold);
+camera.LookAt(new Vector3(5f, 3f, 8f), Vector3.Zero, Vector3.Up);
+
+// Draw内
+using (var pass = Ton.G3D.Begin(camera))
+{
+    pass.Draw(box, Matrix.Identity);
+}
+
+// シーン終了時（最後の描画パスを閉じてから）
+box.Dispose();</code></pre>
+
+    </div>
+</body>
+</html>

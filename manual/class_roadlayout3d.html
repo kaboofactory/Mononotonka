@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class: RoadLayout3D</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="page-content">
+        <h1>Class: RoadLayout3D</h1>
+        <h2>道の左半分に加速帯を置く</h2>
+        <p><a href="class_coursebuilder3d.html">100 mの直線</a>に、スタート位置、加速帯、ゴールを追加します。先に配置を登録し、最後に道を作ります。数字の単位は、進行方向がメートル、横方向が道幅に対する割合です。</p>
+        <pre><code>var layout = new RoadLayout3D();
+layout.AddAnchor("start", 5f, height: 1f);
+layout.AddFloor("boost", 20f, 30f, new RoadWidthRange3D(0f, .5f));
+layout.AddCrossing("goal", 90f, RoadWidthRange3D.Full, CrossingShape3D.Rectangle(5f));
+
+var points = new[] { Vector3.Zero, new Vector3(0, 0, -100) };
+var track = CourseBuilder3D.CreateRoad(points, width: 10f,
+    options: new CourseBuildOptions3D { RoadLayout = layout });</code></pre>
+        <p>始点から20～30 mの区間で左半分を走ると、床の判定に入ります。ジャンプで飛び越すと反応しません。一方、90 m地点のゴールは高さ5 mまでなら空中でも通過を検出します。<code>boost</code> は名前です。矢印の描画や加速処理はゲーム側で決めます。</p>
+        <h3>通過を実際に検出してみる</h3>
+        <pre><code>var tracker = new CourseEventTracker3D(track);
+if (track.TryGetAnchor("start", out var start))
+{
+    tracker.Reset(start.Position);
+    var end = new Vector3(0, 1, -95);
+    foreach (var e in tracker.Update(end, null, 1f))
+        System.Diagnostics.Debug.WriteLine(e.Id + " " + e.Phase);
+}</code></pre>
+        <p>空中を一気に移動した例です。第2引数の <code>null</code> は路面に接していない意味です。出力に <code>goal Cross</code> が現れます。接地して加速帯を踏む例は <a href="hover_race.html#race-tick">走行後のイベント処理</a> を参照してください。</p>
+        <h3>壁、拾える物、ぶつかる物を使い分ける</h3>
+        <p>次の行は <code>CreateRoad</code> より前に追加します。通り抜けて拾える物には Volume、進行を止める障害物には Collider を使います。</p>
+        <pre><code>layout.AddWall(RoadWall3D.ByDistance(10, 80, RoadEdge3D.Left, id: "rail"));
+layout.AddVolume("coin", 40, .5f, CourseObjectShape3D.Sphere(.5f));
+layout.AddCollider("crate", 60, .75f, CourseObjectShape3D.Box(new Vector3(1, 2, 1)));</code></pre>
+        <p>コインは40 m地点の中央、箱は60 m地点の右寄りです。<code>coin</code> の Enter で得点を加えるときは、同じ物を二度取れないよう取得済みかどうかも記録します。</p>
+        <hr>
+        <p>通常コースの上に壁やイベントを置くための設定です。<b>生成前</b>に登録し、<code>new CourseBuildOptions3D { RoadLayout = layout }</code> を <a href="class_coursebuilder3d.html">CreateRoad</a> に渡します。生成後に位置や壁を変更するなら再生成します。<a href="hover_race.html">走行する例</a>も参照してください。</p>
+        <h2>位置の決め方</h2>
+        <p>縦位置はコース始点からの距離（m）。横位置は順方向を向いたときの左端0、中央0.5、右端1です。<code>new RoadWidthRange3D(0.1f, 0.4f)</code> なら左端から10～40%を使います。道幅が変わっても割合を保ち、逆走中も左右は変わりません。Left・Center・Right は幅の3等分、Full は全幅です。各配置には重複しない ID を付けます。</p>
+        <div class="card"><div class="method-sig">void AddAnchor(string id, float at, float widthRatio = .5f, float height = 0, float yawDegrees = 0)</div><p>位置と向きを登録します。高さは路面からの距離、回転は路面の上方向を軸にした角度です。登録だけではイベントは発生しません。</p></div>
+        <div class="card"><div class="method-sig">void AddWall(RoadWall3D wall)</div><p>例：<code>layout.AddWall(RoadWall3D.BetweenPoints(1, 3, RoadEdge3D.Right, height: 1.5f, thickness: .2f, id: "rail"));</code>。区間は ByDistance でも指定できます。既定は壁なし。Left・Right・Both を選び、飾りなら collidable: false にします。車が接地する面にはなりません。</p></div>
+        <h2>4種類の判定</h2>
+        <div class="card"><div class="method-sig">void AddFloor(string id, float from, float to, RoadWidthRange3D? lateral = null, CourseVisual3D? visual = null)</div><p>接地中だけ有効な床。横範囲を省略すると全幅。開始を含み、終了を含みません。通過点で指定するときは <code>layout.AddFloor(CourseFloorEvent3D.BetweenPoints("zone", 0, 1));</code> を使います。</p></div>
+        <div class="card"><div class="method-sig">void AddCrossing(string id, float at, RoadWidthRange3D lateral, CrossingShape3D shape, CourseVisual3D? visual = null)</div><p>車体中心が面を横切ると、空中でも通過を検出します。Rectangle(height) は指定した横範囲から高さまで、Circle(radius) は帯の中央に置く円です。路肩まで漏れなく検出するには Full の矩形を選んでください。</p></div>
+        <div class="card"><div class="method-sig">void AddVolume(string id, float at, float lateralCenter, CourseObjectShape3D shape, float? height = null, CourseVisual3D? visual = null)</div><p>通り抜ける空間。Box(size) は全寸法、Sphere(radius) は半径を指定します。height は中心の高さで、省略時は底を路面に合わせます。</p></div>
+        <div class="card"><div class="method-sig">void AddCollider(string id, float at, float lateralCenter, CourseObjectShape3D shape, float? height = null, CourseVisual3D? visual = null)</div><p>固体。配置方法は AddVolume と同じです。通り抜けるアイテムではなく、車を止める障害物に使います。</p></div>
+        <p>床やゴール線は <code>CourseVisual3D.RoadDecal("arrows")</code> で上描き用の素材名を指定します。床は repeatMeters で繰り返し、通過面は length で線の奥行きを指定できます。<code>CourseVisual3D.Model("ring")</code> は立体物のモデル名です。指定はデータであり、モデルの読込・描画はゲーム側で行います。生成結果の Fixtures から位置と姿勢を取得できます。見た目だけ変えても効果は変わりません。</p>
+        <h2>車ごとの追跡：CourseEventTracker3D</h2>
+        <div class="card"><div class="method-sig">CourseEventTracker3D(GeneratedCourse3D track, float vehicleRadius = 0, bool useReportedHitsOnly = false)</div><p>生成結果と機体の判定半径を渡し、車ごとに1個作ります。サンプルのように useReportedHitsOnly: true にした場合、固体の接触は物理側から渡された hitId だけを採用します。</p></div>
+        <div class="card"><div class="method-sig">void Reset(Vector3 position, CourseLocation3D? ground = null)</div><p>スタートや復帰で車を置いた直後に、位置と現在の接地情報で追跡を初期化します。復帰前後を横切ったとは見なしません。</p></div>
+        <div class="card"><div class="method-sig">IReadOnlyList&lt;CourseEvent3D&gt; Update(Vector3 position, CourseLocation3D? ground, float dt, string? hitId = null)</div><p>物理更新後の位置、接地情報（空中では null）、更新秒数、必要なら衝突した配置 ID を渡します。返るリストは再利用されるので次の更新や Reset までに読み取ります。</p></div>
+        <p>Id で配置を識別し、Phase は床・空間が Enter／Stay／Exit、通過面が Cross、固体と壁は Hit。IsForward は通過方向、Fraction は更新内の発生時点（0～1）、Seconds は Stay の滞在秒数です。加速量・ダメージ・逆走判定・周回はゲームが決めます。壁に沿って曲がる移動を厳密に追跡しないので、壁の裏に近いイベントは判定枠を確認して離してください。</p>
+    </div>
+</body>
+</html>

@@ -550,3 +550,9 @@
 /processorParam:TextureFormat=Color
 /build:../shader/image/wind_particle.png;shader/image/wind_particle.png
 
+
+#begin ../shader/point_light.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/processorParam:DebugMode=Auto
+/build:../shader/point_light.fx;shader/point_light.fx

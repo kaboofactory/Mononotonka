@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class: FollowCamera3D</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="page-content">
+        <h1>Class: FollowCamera3D</h1>
+        <h2>歩く人を後ろから追いかける</h2>
+        <p>カメラの位置を毎回手で計算する代わりに、追いたい人の位置と向きを渡します。まず <a href="class_camera3d.html">Camera3D</a> で箱を表示できたら、その箱を人に見立ててください。</p>
+        <pre><code>// クラス内。追いかけ方を覚えておくので、毎回作り直しません。
+private readonly FollowCamera3D _follow = FollowCamera3D.Create(CameraPreset.Character);
+private Vector3 _position = Vector3.Zero;
+private Camera3D _view = null!;
+
+// Initialize 内。最初の位置へすぐにカメラを移す
+_follow.Options.PositionMode = PositionMode.BehindYaw;
+_view = _follow.Reset(new FollowTarget3D(
+    _position, Vector3.Zero, Vector3.Forward, Vector3.Up));
+
+// Update 内。箱を毎秒2 mずつ奥へ動かしてから追う
+float seconds = (float)gameTime.ElapsedGameTime.TotalSeconds;
+var velocity = Vector3.Forward * 2f;
+_position += velocity * seconds;
+var target = new FollowTarget3D(_position, velocity, Vector3.Forward, Vector3.Up);
+_view = _follow.Update(target, default, seconds);
+
+// Draw 内。箱と、出発地点の目印を一緒に描く
+using (var pass = Ton.G3D.Begin(_view))
+{
+    pass.Draw(_box, Matrix.CreateTranslation(_position));
+    pass.Draw(_box, Matrix.CreateTranslation(2, 0, 0));
+}</code></pre>
+        <p>中央の箱を追って、右の目印が後ろに流れます。<code>default</code> は見回し操作なしです。<code>_follow.Options.Distance = 8f;</code> を Reset の前に足すと、8 m離れたところから追う設定になります。</p>
+        <p>スタート地点にワープしたら <code>_view = _follow.Reset(target);</code> を使います。通常移動の <code>Update</code> では前の位置から滑らかに追うため、ワープ前の場所がしばらく映るからです。壁のある場所では、最後の引数に <a href="class_collisionworld3d.html">衝突判定用の world</a> を渡します。</p>
+        <hr>
+        <p>対象を三人称視点で追います。視点の位置・視線・画面の上を独立に設定できます。履歴を持つため、シーン初期化時に視点ごとに一つ作り、他の視点と共有しません。</p>
+
+        <h2>追い方の選択肢</h2>
+        <table><thead><tr><th>Enum</th><th>Value</th><th>意味</th></tr></thead><tbody>
+            <tr><td>CameraPreset</td><td>Character</td><td>Orbit + LookAtTarget + World。人型向け。見回した方位は手を離しても維持。</td></tr>
+            <tr><td>CameraPreset</td><td>Pipe</td><td>BehindTravel + LookAhead + Surface。立体走行向け。無操作1秒で見回しから復帰。</td></tr>
+            <tr><td>PositionMode</td><td>Orbit</td><td>対象の移動だけを追い、旋回角は操作で決定。</td></tr>
+            <tr><td>PositionMode</td><td>BehindYaw</td><td>対象の水平な向きを使って背後に配置。上下の傾きは無視。</td></tr>
+            <tr><td>PositionMode</td><td>BehindBody</td><td>上下を含めた対象の前方を基準に背後に配置。接地中は路面への射影を使用。</td></tr>
+            <tr><td>PositionMode</td><td>BehindTravel</td><td>進行方向の背後に配置。低速時は機首基準。</td></tr>
+            <tr><td>AimMode</td><td>LookAtTarget</td><td>胸や頭など、対象の注視基準点を見る。</td></tr>
+            <tr><td>AimMode</td><td>LookAhead</td><td>進行基準に応じて先を見る。位置と共通の低速判定を使用。</td></tr>
+            <tr><td>AimMode</td><td>Manual</td><td>対象の向きではなく、入力で操作した視線を使う。</td></tr>
+            <tr><td>UpMode</td><td>World</td><td>ワールドの +Y。</td></tr>
+            <tr><td>UpMode</td><td>Surface</td><td>接地中は路面から対象へ向く方向。離陸直後だけ維持し、世界上へ戻る。</td></tr>
+            <tr><td>UpMode</td><td>Body</td><td>対象自身の上方向。</td></tr>
+        </tbody></table>
+        <h2>状態と設定</h2>
+        <table><thead><tr><th>項目</th><th>意味</th></tr></thead><tbody>
+            <tr><td>FollowCameraOptions3D Options</td><td>このカメラ専用の変更可能な設定。プロパティ自体は読み取り専用。</td></tr>
+            <tr><td>bool UsesTravelDirection</td><td>位置または視線が進行基準を使い、低速の機首基準ではない場合に true。読み取り専用。</td></tr>
+        </tbody></table>
+        <h2>操作に使う関数</h2>
+        <div class="card">
+            <div class="method-sig">static FollowCamera3D Create(CameraPreset preset)</div>
+            <p>独立した設定と履歴を持つ追従カメラを返します。</p>
+            <ul>
+                <li><code>preset</code>: Character または Pipe。未定義の値は ArgumentOutOfRangeException。</li>
+            </ul>
+        </div>
+        <div class="card">
+            <div class="method-sig">Camera3D Reset(FollowTarget3D target, CollisionWorld3D? collisionWorld = null)</div>
+            <p>ワープやリスタート後に履歴を消し、追従カメラを即時配置して返します。しきい値の中間では機首基準から開始します。</p>
+            <ul>
+                <li><code>target</code>: 移動を済ませた対象。姿勢や座標が無効なら ArgumentException。</li>
+                <li><code>collisionWorld</code>: 遮蔽照会先。null なら遮蔽補正のみ省略。</li>
+                <li><code>設定の例外</code>: Options が不正なら InvalidOperationException。</li>
+            </ul>
+        </div>
+        <div class="card">
+            <div class="method-sig">Camera3D Update(FollowTarget3D target, FollowInput3D input, float dt, CollisionWorld3D? collisionWorld = null)</div>
+            <p>物理更新後に呼び、同じ描画用カメラを更新して返します。初回は即時配置します。返り値を以前の姿勢として保存したい場合は参照でなく値をコピーしてください。</p>
+            <ul>
+                <li><code>target</code>: 物理更新後の対象（下表参照）。</li>
+                <li><code>input</code>: 今回分の角度差と復帰イベント。描画時や同一入力の複数サブステップに適用しないこと。</li>
+                <li><code>dt</code>: 前回からの正の有限秒数。ただし休止時間を含めず、休止中は呼びません。不正な値は ArgumentOutOfRangeException。</li>
+                <li><code>collisionWorld</code>: 対象から視点まで球を掃引する照会先。省略時は遮蔽補正のみ無効。有効時は遮蔽があれば距離を即座に縮め、解消後に徐々に戻します。</li>
+                <li><code>その他の例外</code>: 対象または入力が不正なら ArgumentException。Options が不正なら InvalidOperationException。</li>
+            </ul>
+        </div>
+        <h2>FollowTarget3D / FollowInput3D</h2>
+        <pre><code>FollowTarget3D(Vector3 Position, Vector3 Velocity, Vector3 Forward, Vector3 Up, Vector3? SurfaceNormal = null)
+FollowInput3D(float YawDelta, float PitchDelta, bool Recenter = false)</code></pre>
+        <table><thead><tr><th>Member</th><th>意味</th></tr></thead><tbody>
+            <tr><td>Vector3 Position</td><td>胸や機体中心などの注視基準点（ワールド座標、m）。</td></tr>
+            <tr><td>Vector3 Velocity</td><td>ワールド速度（m/s）。静止中はゼロ。</td></tr>
+            <tr><td>Vector3 Forward / Up</td><td>対象の前方・上方向の単位ベクトル。両者は直交。</td></tr>
+            <tr><td>Vector3? SurfaceNormal</td><td>接地面から機体へ向く単位法線。空中は null。</td></tr>
+            <tr><td>float YawDelta / PitchDelta</td><td>今回の角度差（rad）。右・上を正とします。スティック角速度には秒を掛け、マウスの移動量には感度だけを掛けます。</td></tr>
+            <tr><td>bool Recenter</td><td>背後へ戻す押下イベント。未操作時は入力全体を default にできます。</td></tr>
+        </tbody></table>
+        <h2>FollowCameraOptions3D</h2>
+        <p>次の Update / Reset で検証・適用します。下表の数値は Character / Pipe 共通の既定値です（RecenterDelaySeconds を除く）。</p>
+        <table><thead><tr><th>項目</th><th>Default</th><th>意味</th></tr></thead><tbody>
+            <tr><td>PositionMode PositionMode</td><td>プリセット依存</td><td>視点位置の基準。</td></tr>
+            <tr><td>AimMode AimMode</td><td>プリセット依存</td><td>視線の基準。</td></tr>
+            <tr><td>UpMode UpMode</td><td>プリセット依存</td><td>画面上の基準。</td></tr>
+            <tr><td>float Distance</td><td>6 m</td><td>後方距離。正。</td></tr>
+            <tr><td>float Height</td><td>2 m</td><td>上方向オフセット。負で下方。</td></tr>
+            <tr><td>float LookAheadSeconds</td><td>0.18 s</td><td>進行先の先読み秒数。0以上。</td></tr>
+            <tr><td>float MaxLookAheadDistance</td><td>15 m</td><td>先読み距離の上限。0以上。</td></tr>
+            <tr><td>float BodySpeed</td><td>1 m/s</td><td>この速度以下で機首基準へ戻る。0以上。</td></tr>
+            <tr><td>float TravelSpeed</td><td>3 m/s</td><td>この速度以上で進行基準に移る。BodySpeed より大きくし、中間では従来の基準を維持。</td></tr>
+            <tr><td>float PositionHalfLife</td><td>0.09 s</td><td>位置の誤差が半減する時間。0で即時。</td></tr>
+            <tr><td>float AimHalfLife</td><td>0.06 s</td><td>視線の誤差が半減する時間。0で即時。</td></tr>
+            <tr><td>float RollHalfLife</td><td>0.2 s</td><td>ロールの誤差が半減する時間。0で補間なし（角速度上限は有効）。</td></tr>
+            <tr><td>float MaxRollRate</td><td>π rad/s</td><td>ロール変化の上限。正。</td></tr>
+            <tr><td>float AirUpHoldSeconds</td><td>0.15 s</td><td>離陸直後に路面上を維持する秒数。0以上。着地で打ち切り。</td></tr>
+            <tr><td>float? RecenterDelaySeconds</td><td>Character: null / Pipe: 1 s</td><td>無操作から自動復帰までの秒数。0以上、null で手動のみ。</td></tr>
+            <tr><td>float ObstacleRadius</td><td>0.2 m</td><td>壁との接触を調べる球の半径。正。</td></tr>
+        </tbody></table>
+        <h2>応用例</h2>
+        <h3>人型：水平な背後・胸を注視・世界上</h3>
+        <pre><code>// 初期化時に一度
+var human = FollowCamera3D.Create(CameraPreset.Character);
+human.Options.PositionMode = PositionMode.BehindYaw;
+
+// 物理更新後（chest、velocity はワールド座標/速度）
+Vector3 forward = new(MathF.Sin(yaw), 0, -MathF.Cos(yaw));
+var actor = new FollowTarget3D(chest, velocity, forward, Vector3.Up);
+var view = human.Update(actor, default, dt, collisionWorld);</code></pre>
+        <h3>ホバーカー：走行方向を優先・停止付近だけ車体基準</h3>
+        <pre><code>// 初期化時に一度
+var pipe = FollowCamera3D.Create(CameraPreset.Pipe);
+
+// 物理更新後（groundNormal は接地時のみ設定する Vector3?）
+var vehicle = new FollowTarget3D(position, velocity, bodyForward, bodyUp, groundNormal);
+var look = new FollowInput3D(rightStick.X * 1.8f * dt,
+                            rightStick.Y * 1.8f * dt, recenterPressed);
+var view = pipe.Update(vehicle, look, dt, collisionWorld);
+
+// 描画時：取得済みの view を Ton.G3D.Begin(view) に渡す
+// 再出走やワープ直後： pipe.Reset(vehicle, collisionWorld)</code></pre>
+        <p>Pipe は接地中の接線速度、空中の実速度を参照します。横滑りや逆走でも移動方向を基準とし、速度がしきい値の間にあるときは基準を切り替えません。画角やクリップ面は、返される <a href="class_camera3d.html">Camera3D</a> で変更できます。</p>
+    </div>
+</body>
+</html>
+

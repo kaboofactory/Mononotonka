@@ -21,6 +21,12 @@ namespace Mononotonka
         public static TonGame Game => Instance.game;
         public static TonInput Input => Instance.input;
         public static TonGraphics Gra => Instance.gra;
+        private TonGraphics3D _graphics3D;
+
+        /// <summary>初期化済みホストの3D描画サービス。GPU資源は初回使用時に確保します。</summary>
+        /// <exception cref="InvalidOperationException">Ton.Initialize の前または終了後です。</exception>
+        public static TonGraphics3D G3D => Instance._graphics3D
+            ?? throw new InvalidOperationException("Ton.Instance.Initialize 後に Ton.G3D を使用してください。");
         public static TonSound Sound => Instance.sound;
         public static TonMessage Msg => Instance.msg;
         public static TonCharacter Character => Instance.character;
@@ -105,6 +111,8 @@ namespace Mononotonka
         {
             this.game.Initialize(game, graphics);
             this.gra.Initialize(game, graphics);
+            _graphics3D?.Terminate();
+            _graphics3D = new TonGraphics3D(game, gra);
             this.input.Initialize();
             this.sound.Initialize(game.Services);
             this.msg.Initialize();
@@ -191,6 +199,8 @@ namespace Mononotonka
         {
             log.Info("Mononotonka Terminating...");
             scene.Terminate();
+            _graphics3D?.Terminate();
+            _graphics3D = null;
             gra.Terminate(); // テクスチャの解放
             sound.Terminate(); // 音楽の停止・解放
             // その他、必要なクリーンアップ処理

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class: Camera3D</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="page-content">
+        <h1>Class: Camera3D</h1>
+        <h2>箱の見え方を変える</h2>
+        <p><a href="three_d.html#first-box">最初の箱の例</a>で Initialize の <code>_camera.LookAt(...);</code> を次の1行に替えます。カメラを置く位置、見る場所、写真の上にしたい方向の順です。</p>
+        <pre><code>_camera.LookAt(new Vector3(0, 2, 5), Vector3.Zero, Vector3.Up);</code></pre>
+        <p>箱の上面と正面が見えます。最後の5を10にすると、カメラが離れて箱が小さくなります。次に5に戻して、下の行を追加します。</p>
+        <pre><code>_camera.SetPerspective(MathHelper.ToRadians(35f), 0.1f, 100f);</code></pre>
+        <p>同じ位置でも箱が大きく映ります。最初の数は縦に写す範囲を角度で表した「画角」です。35度を関数の単位に変換しています。残りは手前と奥の表示限界です。箱が消えたら、カメラの前方にあり、この範囲に入っているかを確認します。</p>
+        <h3>上から地図のように見る</h3>
+        <pre><code>_camera.LookAt(new Vector3(0, 8, 0), Vector3.Zero, Vector3.Forward);</code></pre>
+        <p>真下を向くときは画面の上を奥（−Z）にします。ここで <code>Vector3.Up</code> を指定すると、視線と一直線になり画面の向きを決められません。</p>
+        <p>普段は <code>Ton.G3D.Begin(_camera)</code> が画面の縦横比を使ってくれます。自分で座標を変換するときだけ、例えば横長の画面なら <code>var projection = _camera.GetProjection(16f / 9f);</code> で、奥行きに応じた見え方を計算する行列を取得できます。</p>
+        <hr>
+        <p>3D描画の視点と透視投影を管理します。固定カメラや俯瞰用の小画面にはこのクラスを直接使い、対象に追従させる場合は <a href="class_followcamera3d.html">FollowCamera3D</a> を使います。</p>
+
+        <h2>状態と設定</h2>
+        <table><thead><tr><th>項目</th><th>意味</th></tr></thead><tbody>
+            <tr><td>Vector3 Position</td><td>ワールド座標での視点位置（m）。</td></tr>
+            <tr><td>Vector3 Forward</td><td>視線の単位ベクトル。既定は −Z。</td></tr>
+            <tr><td>Vector3 Up</td><td>視線と直交する画面上の単位ベクトル。既定は +Y。</td></tr>
+            <tr><td>Matrix View</td><td>ワールド座標を視点座標に変換する行列。</td></tr>
+        </tbody></table>
+        <p>以上のプロパティは読み取り専用です。</p>
+        <h2>操作に使う関数</h2>
+        <div class="card">
+            <div class="method-sig">Camera3D()</div>
+            <p>原点から −Z を見るカメラを作ります。垂直画角 π/3 rad、近面 0.1 m、遠面 1000 m。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">void LookAt(Vector3 position, Vector3 target, Vector3 up)</div>
+            <p>姿勢を設定し、画面上を視線と直交する向きに補正します。</p>
+            <ul>
+                <li><code>position</code>: 視点のワールド座標（m）。</li>
+                <li><code>target</code>: 注視点のワールド座標（m）。position と異なる点。</li>
+                <li><code>up</code>: 上方向の単位ベクトル。視線と平行にしないこと。真上・真下を見る場合は例のように Z 方向を使います。</li>
+                <li><code>例外</code>: 不正な位置・方向は ArgumentException。</li>
+            </ul>
+        </div>
+        <div class="card">
+            <div class="method-sig">void SetPerspective(float verticalFov, float near, float far)</div>
+            <p>垂直画角とクリップ面を変更します。</p>
+            <ul>
+                <li><code>verticalFov</code>: 垂直画角（rad）。0 より大きく π 未満。</li>
+                <li><code>near</code>: 近面までの距離（m）。正の値。</li>
+                <li><code>far</code>: 遠面までの距離（m）。near より大きい有限値。</li>
+                <li><code>例外</code>: 不正な値は ArgumentOutOfRangeException。</li>
+            </ul>
+        </div>
+        <div class="card">
+            <div class="method-sig">Matrix GetProjection(float aspectRatio)</div>
+            <p>設定を変更せずに透視投影行列を返します。Ton.G3D.Begin は、その時点の描画先の縦横比を使うので通常は呼び出し不要です。</p>
+            <ul>
+                <li><code>aspectRatio</code>: 幅 ÷ 高さ（正の有限値）。不正な場合は ArgumentOutOfRangeException。</li>
+            </ul>
+        </div>
+        <div class="card" id="ground-move">
+            <div class="method-sig">bool TryGetGroundMove(Vector2 stick, Vector3 worldPosition, out Vector3 move)</div>
+            <p>その位置のキャラクターが画面上でスティックと同じ方向へ進むように、ワールド座標での X/Z 移動方向を求めます。カメラやキャラクターは動かしません。描画中でなくても使えます。</p>
+            <ul>
+                <li><code>stick</code>: 右と下が正です。<code>Ton.Input.GetVector()</code> をそのまま渡せます。倒した量を保持し、長さが 1 を超える入力は 1 に収めます。</li>
+                <li><code>worldPosition</code>: キャラクターの現在位置です。足元を基準にするなら足元のワールド座標、オブジェクトを持っているならその位置を渡します。</li>
+                <li><code>move</code>: Y は常に 0。カメラの背後など、その位置で方向を決められない場合は <code>false</code> で、<code>move</code> はゼロです。</li>
+            </ul>
+            <pre><code>Vector2 stick = Ton.Input.GetVector();
+if (camera.TryGetGroundMove(stick, characterPosition, out var move))
+    characterPosition += move * speed * deltaSeconds;</code></pre>
+            <p>シーン19の室内視点では、キャラクターの足元を渡します。真横から床を見るなど変換ができない場合は、サンプル側で固定方向に切り替えます。</p>
+        </div>
+        <h2>応用例</h2>
+        <pre><code>// 初期化：原点付近のコースを真上から見る固定カメラ
+var overview = new Camera3D();
+overview.LookAt(new Vector3(0, 240, 0), Vector3.Zero, Vector3.Forward);
+overview.SetPerspective(MathHelper.PiOver4, 0.5f, 500f);
+
+// 描画：現在の描画先にコースを描く（roadMesh は事前に作成）
+using (var pass = Ton.G3D.Begin(overview))
+{
+    pass.Draw(roadMesh, Matrix.Identity);
+}</code></pre>
+    </div>
+</body>
+</html>
+

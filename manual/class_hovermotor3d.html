@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class: HoverMotor3D</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="page-content">
+        <h1>Class: HoverMotor3D</h1>
+        <h2>まっすぐ1秒だけ走らせる</h2>
+        <p>車がどこにいるかを計算するのが <code>HoverMotor3D</code> です。まずは入力や描画を使わずに、平らな道で車の位置が変わることを確認します。ファイル先頭に <code>using Mononotonka.Samples.ThreeD;</code> と <code>using Microsoft.Xna.Framework;</code> を追加し、Mononotonka 名前空間のメソッド内で試します。</p>
+        <pre><code>var track = CourseBuilder3D.CreateRoad(
+    new[] { Vector3.Zero, new Vector3(0, 0, -100) }, width: 10f);
+var settings = new HoverSettings3D();
+var motor = new HoverMotor3D(track.Course.CreateCollisionWorld(), settings);
+if (!track.TrySampleRoadSurface(5f, .5f, settings.RideHeight, out var start))
+    return;
+
+var frame = Matrix.CreateWorld(Vector3.Zero, start.Forward, start.Up);
+motor.Reset(start.Position, Quaternion.CreateFromRotationMatrix(frame), faceId: start.FaceId);
+for (int i = 0; i &lt; 120; i++)
+{
+    var step = motor.Step(new HoverInput3D { DriveAcceleration = start.Forward * 10f });
+    if (step.Landed) System.Diagnostics.Debug.WriteLine("着地");
+}
+System.Diagnostics.Debug.WriteLine(motor.State.Position);</code></pre>
+        <p>開始位置は Z が −5 m、1秒後は約 −10 mです。<code>Reset</code> は出発位置と向きを決め、<code>Step</code> は時間を少し進めます。初期設定では1回が1/120秒です。ゲーム中は下の「固定刻みで更新する」のように、経過時間に合わせて回数を決めます。</p>
+        <h3>車の状態と、その瞬間の出来事を読み分ける</h3>
+        <p><code>motor.State.Contact.HasValue</code> は今も路面に付いているか、<code>step.Landed</code> は今回着地したかを表します。着地音を鳴らすなら後者です。<code>step.Release</code> は、ジャンプしたのか、路面が途切れたのかを調べるときに使います。</p>
+        <p>ジャンプを試すにはループ内の入力を <code>new HoverInput3D { JumpSpeed = i == 0 ? 5f : 0f }</code> に替えます。最初の1回だけ上向きの速度を加えます。ゲーム中のボタン割り当ては <a href="hover_race.html#sample18">サンプル18の操作方法</a> を参照してください。</p>
+        <hr>
+        <p><code>Mononotonka.Samples.ThreeD</code> 名前空間のホバーカー用サンプルです。本体の汎用物理エンジンではありません。使用するコースの衝突ワールドを渡し、機体ごとに保持します。描画、操作割り当て、周回、コースアウト復帰は呼び出し側の担当です。</p>
+        <p>吸着中は支持面に沿い、材質の <code>LateralGrip</code> で横滑りを減衰します。必要な吸着加速度が材質の <code>AdhesionMax</code> を超えると、接線速度を保って離脱します。<code>CourseGravity</code> を有効にすると、世界重力に加えて、最後に走っていた路面と前後の接続面が空中の機体を引きます。引力は距離とともに弱まり、範囲外で消えます。引力が届く間は別の層に吸着しません。路面に近いだけでは再吸着せず、表側の路面と衝突して吸着条件を満たす必要があります。</p>
+        <h2>生成・操作</h2>
+        <div class="card">
+            <div class="method-sig">HoverMotor3D(CollisionWorld3D world, HoverSettings3D? settings = null)</div>
+            <p><code>world</code> はコースから作成した静的な判定ワールドで、共有できます。モーターはこれを破棄しません。<code>settings</code> を省略すると既定値を使います。</p>
+            <p><code>world</code> が null なら <code>ArgumentNullException</code>、設定値や高さの関係が不正なら <code>ArgumentException</code>。最初の更新の前に <code>Reset</code> が必要です。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">void Reset(Vector3 position, Quaternion orientation, Vector3 velocity = default, int? faceId = null)</div>
+            <p><code>position</code> は機体中心（m）、<code>orientation</code> は単位クォータニオン、<code>velocity</code> は世界速度（m/s、既定は静止）です。物理 tick と支持面の追跡を初期化します。</p>
+            <p><code>faceId</code> を省略すると空中から開始します。吸着して開始するには、路面から目標高に置き、機体上方向を路面から機体側へ向け、その支持面の番号を渡します。非有限の座標・速度、不正な姿勢、または指定面で支持できない場合は <code>ArgumentException</code>。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">HoverStep3D Step(HoverInput3D input)</div>
+            <p><code>input</code> で物理を固定の <code>StepSeconds</code> だけ進め、その tick の離脱・衝突などを返します。確定位置は <code>State</code> から読みます。描画中やポーズ中には呼びません。</p>
+            <p>未初期化時は <code>InvalidOperationException</code>、非有限の入力または負のジャンプ速度は <code>ArgumentException</code>。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">HoverState3D State { get; }</div>
+            <p>最後の初期化または更新で確定した状態です。<code>Reset</code> より前に読むと <code>InvalidOperationException</code>。</p>
+        </div>
+
+        <h2>HoverSettings3D</h2>
+        <table>
+            <thead><tr><th>プロパティ</th><th>既定値</th><th>説明</th></tr></thead>
+            <tbody>
+                <tr><td><code>StepSeconds</code></td><td>1/120 秒</td><td>物理更新1回の長さ。正の有限値。</td></tr>
+                <tr><td><code>Gravity</code></td><td>(0, −9.81, 0)</td><td>世界座標で指定する重力加速度（m/s²）。方向・強さを変更でき、<code>Vector3.Zero</code> で無効。</td></tr>
+                <tr><td><code>CarryLandingSpeed</code></td><td>false</td><td>true にすると、着地時に失う速度を前進方向に振り替えます。サンプル18では有効です。</td></tr>
+                <tr><td><code>AttachedGravityScale</code></td><td>0.2</td><td>吸着中だけ世界重力に掛ける倍率（0～1）。接地と空中で同じ世界重力にするなら1。</td></tr>
+                <tr><td><code>CourseGravity</code></td><td>0</td><td>ホバー目標高での路面方向の引力（m/s²）。0なら無効。世界重力とベクトルで加算する。</td></tr>
+                <tr><td><code>CourseGravityRange</code></td><td>7</td><td>ホバー目標高より外側へ引力が届く距離（m）。範囲の端で滑らかに0になる。</td></tr>
+                <tr><td><code>RideHeight</code></td><td>1 m</td><td>路面から機体中心までの目標高。<code>Radius</code> 以上。</td></tr>
+                <tr><td><code>AdhesionPullScale</code></td><td>1</td><td>機体が <code>RideHeight</code> より上にいるとき、路面へ引き戻すばね成分だけに掛ける倍率。正の有限値。減衰、機体を路面から押し返す成分、材質の <code>AdhesionMax</code>、空中の重力や操作によるジャンプには影響しません。</td></tr>
+                <tr><td><code>ReleaseHeight</code></td><td>1.5 m</td><td>この高さを超えると吸着解除。<code>RideHeight</code> より大きくする。</td></tr>
+                <tr><td><code>Radius</code></td><td>0.9 m</td><td>路面と壁の衝突判定で掃引する球の半径。吸着中も掃引し、急な起伏で路面を突き抜けるのを防ぎます。</td></tr>
+                <tr><td><code>ReattachRatio</code></td><td>0.95</td><td>再吸着時の吸着上限にだけ掛ける係数（0より大きく1未満）。</td></tr>
+            </tbody>
+        </table>
+        <h2>HoverInput3D</h2>
+        <table>
+            <thead><tr><th>プロパティ</th><th>説明（既定はすべてゼロ）</th></tr></thead>
+            <tbody>
+                <tr><td><code>DriveAcceleration</code></td><td>推進・制動・空中操作の世界座標加速度（m/s²）。重力と接触応答は加えない。</td></tr>
+                <tr><td><code>TurnRate</code></td><td>操舵の角速度（rad/s）。接地中は路面法線、空中では機体上方向を軸とする右手系の回転。機体の前方は −Z なので、右へ旋回する入力を正に取る場合は渡す前に符号を反転する。</td></tr>
+                <tr><td><code>JumpSpeed</code></td><td>機体を支持面から離す速度（m/s）。0 なら要求なし。空中での要求は無視。</td></tr>
+                <tr><td><code>AirPitch</code></td><td>空中の機首操作。−1で引き起こし、0で補正なし、1で急降下。見た目の傾きはシーンの描画側で付けます。</td></tr>
+            </tbody>
+        </table>
+        <h2>HoverState3D</h2>
+        <table>
+            <thead><tr><th>プロパティ</th><th>説明</th></tr></thead>
+            <tbody>
+                <tr><td><code>Tick</code></td><td>リセット後に完了した物理更新回数。</td></tr>
+                <tr><td><code>Position</code>, <code>Velocity</code></td><td>機体中心の世界位置（m）と実速度（m/s）。横滑り・空中では速度方向と機首方向が一致しない場合がある。</td></tr>
+                <tr><td><code>Orientation</code></td><td>機体ローカルの前方 −Z・上方向 +Y を世界に移す単位回転。</td></tr>
+                <tr><td><code>Contact</code></td><td>現在の <code>HoverContact3D</code>。空中では null。壁に触れただけでは支持面にならない。</td></tr>
+            </tbody>
+        </table>
+        <h2>HoverContact3D</h2>
+        <table>
+            <thead><tr><th>プロパティ</th><th>説明</th></tr></thead>
+            <tbody>
+                <tr><td><code>FaceId</code></td><td>ロード済みコース内の面番号。再出力後も一致する保存用 ID ではない。</td></tr>
+                <tr><td><code>SegmentId</code>, <code>MaterialId</code></td><td>支持する区間と路面材質の ID。</td></tr>
+                <tr><td><code>Point</code>, <code>Normal</code></td><td>世界座標の支持点（m）と機体側を向く単位法線。パイプ内周では軸側、外周では管の外側を向く。</td></tr>
+                <tr><td><code>Height</code></td><td>支持点から機体中心への差を法線へ射影した高さ（m）。</td></tr>
+            </tbody>
+        </table>
+        <h2>HoverStep3D</h2>
+        <table>
+            <thead><tr><th>プロパティ</th><th>説明</th></tr></thead>
+            <tbody>
+                <tr><td><code>Release</code>, <code>Landed</code></td><td>この tick に起きた離脱理由と再吸着の有無。継続する接地状態は <code>State.Contact</code> で確認。</td></tr>
+                <tr><td><code>RequiredAdhesion</code>, <code>AvailableAdhesion</code></td><td>今回必要だった吸着加速度と、材質から求めた上限（m/s²）。判定がなければ null。</td></tr>
+                <tr><td><code>FirstWallFaceId</code></td><td>最初に衝突した壁・固体の面 ID。未衝突時は null。生成コースでは TryGetColliderId でイベント用の配置 ID に変換します。</td></tr>
+                <tr><td><code>FirstImpactSeconds</code></td><td>tick 開始から最初の実衝突までの秒数。センサーは含まず、未衝突なら null。</td></tr>
+                <tr><td><code>IterationLimitReached</code></td><td>多重衝突の反復上限に達し、その tick の移動を途中で打ち切った。</td></tr>
+            </tbody>
+        </table>
+        <h2>HoverRelease3D</h2>
+        <table>
+            <thead><tr><th>値</th><th>説明</th></tr></thead>
+            <tbody>
+                <tr><td><code>None</code></td><td>新しい離脱なし。既に空中の場合も含む。</td></tr>
+                <tr><td><code>Jump</code></td><td>操作によるジャンプ。</td></tr>
+                <tr><td><code>NoSurface</code></td><td>支持面が途切れた。</td></tr>
+                <tr><td><code>TooHigh</code></td><td>許容高を超えた。</td></tr>
+                <tr><td><code>AdhesionLimit</code></td><td>必要な吸着加速度が上限を超えた。</td></tr>
+            </tbody>
+        </table>
+
+        <h2>固定刻みで更新する</h2>
+        <p>以下は初期化と更新の抜粋です。<code>spawn</code> と <code>pose</code> は開始位置と姿勢、<code>startFaceId</code> はその支持面の番号です。<code>accumulator</code> とジャンプ要求はフレーム間で保持し、要求を一度だけ物理更新に渡します。</p>
+        <pre><code>var settings = new HoverSettings3D();
+var motor = new HoverMotor3D(course.CreateCollisionWorld(), settings);
+motor.Reset(spawn, pose, faceId: startFaceId);
+double accumulator = 0;
+bool jumpPending = false;
+
+// Update 内。throttle と steer はそのフレームの操作値。
+jumpPending |= jumpPressedThisFrame;
+accumulator += Math.Min(gameTime.ElapsedGameTime.TotalSeconds, 0.1);
+while (accumulator &gt;= settings.StepSeconds)
+{
+    var forward = Vector3.Transform(Vector3.Forward, motor.State.Orientation);
+    motor.Step(new HoverInput3D
+    {
+        DriveAcceleration = forward * (throttle * 23f),
+        TurnRate = -steer * 1.6f,
+        JumpSpeed = jumpPending ? 5f : 0f
+    });
+    jumpPending = false;
+    accumulator -= settings.StepSeconds;
+}</code></pre>
+        <p>ポーズ中は経過時間を加えません。サンプル18独自のジャンプ台の発動条件やコースアウト復帰は、このモーター自体には含まれません。</p>
+    </div>
+</body>
+</html>

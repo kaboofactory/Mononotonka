@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class: RenderPass3D</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="page-content">
+        <h1>Class: RenderPass3D</h1>
+        <h2>箱の上に目印を付ける</h2>
+        <p><a href="three_d.html#first-box">最初の箱の例</a>の Draw で、<code>using</code> の中を次の3行に替えます。ここでの <code>pass</code> は、同じカメラで一緒に描くための道具です。</p>
+        <pre><code>pass.Draw(_box, Matrix.Identity);
+pass.DrawLine(Vector3.Zero, new Vector3(0, 1, 0), Color.Red);
+pass.Draw(_box, Matrix.CreateTranslation(1.5f, 0, 0),
+    new Material3D { Tint = Color.Red });</code></pre>
+        <p>箱の中心から上に伸ばした赤い線は、箱の中にある部分が隠れます。右の箱だけ色が変わります。<code>Material3D</code> は物ごとの見た目、<code>RenderSettings3D</code> は背景や照明など画面全体の設定です。</p>
+        <h3>いつもカメラの方を向く看板を置く</h3>
+        <p>敵の頭上の印や遠くの木には <code>DrawBillboard</code> が使えます。次の例では、画像ファイルを用意せずに白い点を引き伸ばして小さな白い板を作ります。各行をコメントに示した場所に追加してください。</p>
+        <pre><code>// クラス内に宣言
+private Mononotonka.Texture3D _sign = null!;
+
+// Initialize 内で白い画像を1回だけ作る
+_sign = Ton.G3D.CreateTexture(1, 1, new[] { Color.White });
+
+// Draw の using 内で箱の上に幅0.6 m、高さ0.2 mの板を置く
+pass.DrawBillboard(_sign, new Vector3(0, 1, 0), new Vector2(.6f, .2f));
+
+// Terminate 内
+_sign.Dispose();</code></pre>
+        <p>モデルを読み込んだ場合は <code>pass.DrawModel(tree, Matrix.Identity);</code> で原点に置けます。画面上で大きさが変わらない印が欲しい場合は、ページ末尾の <code>TryProject</code> の例を使います。これは3Dの位置を2Dのピクセル位置に変換する処理です。</p>
+        <hr>
+        <p><a href="class_tongraphics3d.html">Ton.G3D.Begin</a> が返す、1回の3D描画を表すパスです。描画スレッドで使用し、同じフレーム内で <code>using</code> を閉じます。</p>
+        <h2>メソッド</h2>
+        <div class="card">
+            <div class="method-sig">void Draw(Mesh3D mesh, Matrix world, Material3D? material = null)</div>
+            <p>作成済みメッシュをworld（ローカルからワールドへの変換）で描きます。materialは省略可能な材質指定です。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">void DrawModel(Model3D model, Matrix world, Material3D? material = null)</div>
+            <p>読込済み静的モデルを描きます。worldはモデル全体のワールド変換、materialは省略可能な材質の上書きです。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">void DrawBillboard(Texture3D texture, Vector3 center, Vector2 size, Vector3? axis = null, BlendMode3D blend = BlendMode3D.Alpha, Color? tint = null, byte alphaCutoff = 128)</div>
+            <p>textureを貼った板をcenterに配置します。sizeは幅・高さ（m）。axis省略時はカメラ正対、指定時は単位軸を固定してその軸周りに回転します。blendは合成方式、tintは乗算色（既定白）、alphaCutoffは切り抜き境界です。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">void DrawLine(Vector3 from, Vector3 to, Color color)</div>
+            <p>ワールド座標のfromとtoを結ぶ診断用の単色線を描きます。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">bool TryProject(Vector3 worldPosition, out Vector2 screenPixels, out float depth)</div>
+            <p>worldPositionを現在の描画先の左上原点のピクセル座標と正規化深度（0～1）に変換します。視錐台の内側ならtrue、外側ならfalse。ほかの形状で遮られているかは検査しません。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">void Dispose()</div>
+            <p>予約された描画を実行し、パスの結果を合成して元の描画状態を復元します。同じパスを再解放しても何もしません。</p>
+        </div>
+        <h2>RenderSettings3D</h2>
+        <table>
+            <thead><tr><th>メンバー</th><th>説明</th></tr></thead>
+            <tbody>
+                <tr><td><code>Color ClearColor</code></td><td>3D描画先のクリア色。既定は透明。</td></tr>
+                <tr><td><code>Color AmbientColor</code></td><td>環境光。既定は灰色。</td></tr>
+                <tr><td><code>Vector3 LightDirection</code></td><td>平行光が進むワールド空間の単位方向。既定は下向き。</td></tr>
+                <tr><td><code>Color LightColor</code></td><td>平行光の色。既定は白、黒で平行光を無効化。</td></tr>
+                <tr><td><code>PointLights</code></td><td>点光源の配列またはリスト。1パスにつき最大4個。未指定または空なら、従来どおり環境光と平行光だけを使います。</td></tr>
+                <tr><td><code>Vector2? FogRange</code></td><td>フォグの開始・終了距離（m）。0 ≤ 開始 &lt; 終了。既定はnull（無効）。</td></tr>
+                <tr><td><code>Color FogColor</code></td><td>終了距離以遠のフォグ色。既定は白。</td></tr>
+            </tbody>
+        </table>
+        <h2 id="point-lights">点光源：PointLight3D</h2>
+        <p>別のゲームに組み込むときは、点光源を使うゲームの <code>Content.mgcb</code> に、同梱の <code>shader/point_light.fx</code> を <code>shader/point_light</code> の名前でビルドする設定を追加してください。使わない場合は不要です。一括で消すには、次のパスで <code>PointLights</code> を空にします。</p>
+        <p><code>new PointLight3D(position, color, intensity, range)</code> は、1点から周囲を照らす光です。位置はワールド座標、届く距離 <code>range</code> はシーンと同じ単位（コースでは m）。<code>color</code> で色、<code>intensity</code> で強さを指定します。範囲に近づくほど光は弱くなります。</p>
+        <pre><code>var lights = new[] {
+    new PointLight3D(new Vector3(0, 3, -15), Color.Cyan, 1.5f, 12f)
+};
+var settings = new RenderSettings3D { PointLights = lights };
+using var pass = Ton.G3D.Begin(camera, settings);
+// ここでメッシュやモデルを描画</code></pre>
+        <p>移動する光は、毎フレームの新しいワールド座標を使って <code>Begin</code> に渡す設定を更新します。点光源はライティングを使うメッシュやモデルに効き、テクスチャも併用できます。ライティングを使わない描画、線、カットアウトの従来の挙動は変わりません。影は落とさず、光源の位置にランプが自動で描画されることもありません。</p>
+        <h2>Material3D</h2>
+        <table>
+            <thead><tr><th>メンバー</th><th>説明</th></tr></thead>
+            <tbody>
+                <tr><td><code>bool WrapTexture</code></td><td>既定は false（画像端で固定）。true なら UV が 0～1 の外でも模様を繰り返します。路面や壁の反復に使います。</td></tr>
+                <tr><td><code>bool Decal</code></td><td>既定は false。路面に重ねる矢印などでは true にして深度の競合を抑えます。衝突面は増えません。</td></tr>
+                <tr><td><code>Texture3D? Texture</code></td><td>元の画像を上書きします。未指定なら既定画像。指定しても所有権は移動しません。</td></tr>
+                <tr><td><code>Color Tint</code></td><td>基本色に掛ける色。既定は白。</td></tr>
+                <tr><td><code>BlendMode3D Blend</code></td><td>合成方式。既定はOpaque。</td></tr>
+                <tr><td><code>byte AlphaCutoff</code></td><td>Cutoutでのみ使用するアルファ境界（0～255）。既定は128。</td></tr>
+                <tr><td><code>bool Unlit</code></td><td>trueで照明による明暗を付けません。既定はfalse。</td></tr>
+            </tbody>
+        </table>
+        <h2>BlendMode3D</h2>
+        <table>
+            <thead><tr><th>メンバー</th><th>説明</th></tr></thead>
+            <tbody>
+                <tr><td><code>Opaque</code></td><td>深度を読み書きして不透明描画。</td></tr>
+                <tr><td><code>Cutout</code></td><td>境界未満のアルファの画素を捨て、残りだけ深度を書き込みます。</td></tr>
+                <tr><td><code>Alpha</code></td><td>不透明物の深度を参照し、半透明物を奥から重ねます。</td></tr>
+                <tr><td><code>Additive</code></td><td>不透明物の深度を参照して色を加算します。</td></tr>
+            </tbody>
+        </table>
+        <h2>使用例：3D上の位置に2Dマーカーを重ねる</h2>
+        <pre><code>Vector2 pixel;
+bool visible;
+using (var pass = Ton.G3D.Begin(camera, new RenderSettings3D { ClearColor = Color.Black }))
+{
+    pass.DrawModel(courseModel, Matrix.Identity);
+    visible = pass.TryProject(vehiclePosition, out pixel, out _);
+}
+
+if (visible)
+    Ton.Gra.FillRect((int)pixel.X - 4, (int)pixel.Y - 4, 9, 9, Color.Gold);</code></pre>
+
+    </div>
+</body>
+</html>

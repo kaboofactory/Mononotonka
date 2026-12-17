@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ホバーレースの作り方</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="page-content">
+        <h1>ホバーレースの作り方</h1>
+        <p>まずは <a href="#sample18">サンプル18を運転する</a>、次に <a href="#build-race">自分の道を作る</a> の順で試せます。短いコード例は、画面を描かずに走行の計算だけを確認できます。</p>
+        <h2 id="sample18">応用例：ホバーカーで立体テストコースを走る</h2>
+        <p>サンプル一覧で <b>18：立体テストコース</b> を開くと、コース4（SKY CIRCUIT）から始まります。水色の矢印を踏んで加速し、CP1 → CP2 → ゴールの順に通過して1周しましょう。<b>D</b> で判定を表示できます。</p>
+        <h3>操作方法</h3>
+        <ul>
+            <li>ゲームパッドは <b>A</b> で加速、<b>B</b> でブレーキ、<b>Y</b> でジャンプ。キーボードではそれぞれ <b>Z、X、Space</b> です。</li>
+            <li>左スティック・十字キー・矢印キーの左右で旋回します。上下は空中でのみ有効です。上で機首を下げて速く短く、下で機首を上げてゆっくり遠くへ飛びます。スティックの傾きで強さを調整できます。</li>
+            <li>ゲームパッドの <b>X</b> またはキーボードの <b>R</b> でやり直し。<b>LB／RB</b> でコース切り替え。</li>
+            <li><b>Backspace</b>（ゲームパッドは Back）：一覧へ。<b>Esc</b>：終了。</li>
+        </ul>
+        <h3>コース選択（数字キー1～6／LB・RB）</h3>
+        <ul>
+            <li><b>1</b>：パイプ外周（逆さから開始）、<b>2</b>：内周、<b>3</b>：平面（低グリップ区間）。</li>
+            <li><b>4</b>：長い周回路（SKY CIRCUIT）。CP1 の先で路面がねじれ、逆さのまま中央のリングを狙えます。水平に戻ってカーブを曲がると、今度は路面が左右交互に傾きます。水色の矢印で加速、右側の緑の帯で回復、金色の球やリングでエネルギー追加、赤い障害物への衝突で減少します。序盤の直線には左・中央・右に、幅のある短い急坂のジャンプ台があります。路面に吸着したまま坂を上り、上端付近に達するとボタンを押さずに跳びます。空中で通過した場合は反応しません。</li>
+            <li><b>5</b>：立体交差のある8の字パイプ（SKY PIPE）。パイプの外側を走り、上り下りを繰り返しながら交差部分の上と下を通ります。<b>D</b>：生成コースで判定の表示を切り替えます。</li>
+            <li><b>6</b>：ORBIT RING。半径500 mの円の外壁を走ります。重力は機体の左向きです。スタートからアクセルを押し続けると水色のプレートで約500 km/hまで加速し、金色のジャンプ台で引力圏を抜けてコースアウトします。走り続けるには台の右側を通ってください。台の手前で約270 km/hまで減速すると、上下入力なしで再着地できます。</li>
+        </ul>
+        <p><b>右下の小画面</b>はコース全体を映します。1・2 は横から、3・4・6 は真上から、5 は斜め上からコースを見渡せます。5 の立体交差は分岐ではありません。黄色い印が現在位置です。パイプの内側や裏側でも見えますが、コースを大きく離れて小画面の範囲外に出ると印は消えます。</p>
+        <p>最寄りの路面から30 m以上離れた状態が1秒続くと、コース4では最後のチェックポイントに対応した地点へ、それ以外ではスタートへ戻ります。ジャンプ後の2秒間は自動復帰しません。</p>
+        <p>これは検証用コースです。コースエディタ、本番コース、アクション・シューティング・実車のテンプレートは含みません。</p>
+        <h2>立体テストコースの仕組み</h2>
+        <p><a href="class_hovermotor3d.html">HoverMotor3D</a> は、路面への吸着やジャンプ、離脱を処理する走行用のテンプレートです。<code>samples/ThreeD/HoverMotor3D.cs</code> を使い、一定の時間刻みで機体を動かし、追従カメラを更新してから描画します。</p>
+        <p><b>道のねじれと起伏の違い：</b>4 の <code>Circuit()</code> では、<code>RoadPoint3D</code> の第3引数（バンク角）で路面を傾けます。逆さにするには、水平の 0° から 90° を通って 180° になるよう、中間の通過点を設けます。左右に揺らす場合は、正と負の角度を交互に指定します。一方、5 の <code>samples/ThreeD/SampleScene18.Pipe.cs</code> にある <code>SkyPipe()</code> では、通過点の X・Z で8の字を描き、Y で交差する2本の高さを変えています。</p>
+        <p><b>パイプの走行面に物を置く：</b><a href="class_coursebuilder3d.html#pipe-placement">TrySamplePipeSurface</a> にコース距離・円周比・路面からの高さを渡すと、曲線に沿った位置と姿勢が得られます。サンプル18の <code>SkyPipe</code> では、外周の継ぎ目を避けた円周位置に開始姿勢を置きます。中心線の位置が必要なら <code>Sample</code> を使います。</p>
+        <p>立体交差で車両が別の層の路面を拾わないようにするには、<a href="class_collisionworld3d.html#surface-filter">衝突照会のフィルター</a>で現在の区間や接続先に候補を絞ります。判定で選ばれた路面に張り付くか、離れるかは車両の制御で決めます。</p>
+        <p><b>衝突後の動きを選ぶ：</b>速度をそのまま壁に沿わせるなら <a href="class_collisionworld3d.html#sphere-slide">SphereSlide3D.Move</a>。接地中かどうかで面を絞ったり、着地時に吸着へ切り替えたりするなら、ゲーム側で照会を選び <code>SphereSlide3D.Step</code> にその結果だけを渡します。ホバーモーターは路面への接近や再吸着を自分で判断し、速度調整だけを <code>Step</code> に任せます。ダメージや復帰処理はゲーム側です。</p>
+        <p><b>重力：</b>サンプル18の全コースで、地球の重力（下向き 19.62 m/s²）と路面方向の引力を合成します。路面引力はホバー目標高で 123 m/s²、そこから離れるにつれて弱まり、15 m 外側で消えます。通常路面では2つが同じ向き、逆さの路面では反対向きです。着地時の再吸着は引力とは別の判定です。</p>
+        <p>どのコースも周回できます。1～6 はすべて、路面の吸着加速度の上限を 2,400 m/s² に統一しています。機体が目標の高さより浮いたときに路面へ引き戻す補正は、ライブラリ既定の3倍です。必要な吸着加速度が上限を超えれば離脱します。操作でジャンプする機能は従来どおりです。3 の丘でも吸着設定は他の区間と同じで、丘の先の直線だけ横滑りしやすくなります。低グリップ区間を走っている間は画面に表示します。</p>
+        <p><b>ジャンプ台：</b>サンプル18のコース4では、<code>RoadLayout3D.AddFloor</code> にコース上の開始・終了距離と横幅の範囲を渡し、左・中央・右に独立した床イベントを登録します。横幅は左端が0、右端が1です。見た目は幅のある短い急坂の立体メッシュです。坂の上端付近に床イベントを置き、路面に吸着したまま到達した機体をゲーム側で跳ばします。坂のメッシュ自体を衝突で車を止める障害物にはしていません。ライブラリは床イベントを通知するだけです。3つのジャンプ台は上下入力なしで約9.35 m上昇し、約1秒で着地します。ジャンプ台は新しいコース部品の種類ではなく、通常の床イベントの応用です。</p>
+        <p>素材の再利用：<code>samples/ThreeD/SampleScene18.Rendering.cs</code> では路面や矢印の画素をコードで作り、<a href="class_tongraphics3d.html">CreateTexture</a> で画像にしています。デザインを置き換える場合は、同じ識別子に LoadTexture で読み込んだ画像を対応付けます。サンプルの車体・ゲートは簡易形状を使います。</p>
+        <p><b>コースの陰影：</b>サンプル18では路面・側壁・パイプにワールド座標で斜めから光を当て、バンクや曲面の向きが明暗で分かるようにしています。通常画面と右下の俯瞰図で光の向きは同じです。加速や回復の床マークは <code>Material3D.Unlit</code> を有効にして暗い区間でも読みやすくします。これは面の明暗であり、車体が路面に落とす影は描きません。</p>
+        <p>コース4の序盤の直線では、ライトの目印の周囲で路面が色付きで照らされます。<a href="class_renderpass3d.html#point-lights">点光源</a>を平行光に追加した例で、床の案内表示や走行判定には影響しません。</p>
+        <p><code>SampleScene18.cs</code> の <code>RenderOverview</code> では、<code>Ton.Gra.CreateRenderTarget</code> で用意した 280×208 の追加仮想画面に、走行画面と同じ路面を別のカメラで描きます。<code>TryProject</code> で機体の位置を小画面の座標に変換し、3D 描画を終えてから印を重ねます。元の描画先に戻した後、<code>Ton.Gra.Draw</code> で小画面を合成します。</p>
+        <h2 id="build-race">短いコースで周回処理を作る</h2>
+        <p>最初は「道を作る」「車を置く」「車を進めて通過を調べる」の3つに分けて考えます。次の例で出てくる変数は、以下の役割を持ちます。</p>
+        <ul>
+            <li><code>layout</code> は何をどこに置くかの一覧です。<a href="class_roadlayout3d.html">RoadLayout3D</a> に加速帯やゴールを登録します。</li>
+            <li><code>track</code> は <a href="class_coursebuilder3d.html">CourseBuilder3D</a> が作った道、<code>world</code> はその道の<a href="class_collisionworld3d.html">当たり判定</a>です。</li>
+            <li><code>motor</code> は<a href="class_hovermotor3d.html">車の位置と速度</a>を更新します。<code>events</code> は前回と今回の位置から、通過した場所を調べます。</li>
+        </ul>
+        <p>完成例は <code>SampleScene18.cs</code> と <code>samples/ThreeD/SampleScene18.Race.cs</code>。以下は仕組みを追うため、チェックポイントを1個だけにした短い例です。3つのコード片を上から同じメソッド内に置き、<code>Microsoft.Xna.Framework</code>、<code>Mononotonka</code>、<code>Mononotonka.Samples.ThreeD</code> を using します。入力・描画・カメラを含むゲーム全体は完成例を参照してください。</p>
+        <h2>1. どこに何を置くかを決め、路面を作る</h2>
+        <p>コースを上から見たつもりで、順に4点を置きます。先頭と末尾は自動でつながるため、先頭を繰り返しません。先に <a href="class_roadlayout3d.html">RoadLayout3D</a> に置きたい物を登録してから <a href="class_coursebuilder3d.html">CreateRoad</a> を呼びます。左の壁は40～90m、床イベントは20～30mで道幅の中央40%です。</p>
+        <pre><code>var layout = new RoadLayout3D();
+layout.AddAnchor("start", 4, height: 1);
+layout.AddAnchor("return", 110, height: 1);
+layout.AddWall(RoadWall3D.ByDistance(40, 90, RoadEdge3D.Left));
+layout.AddFloor("boost", 20, 30, new RoadWidthRange3D(0.3f, 0.7f),
+    CourseVisual3D.RoadDecal("arrows"));
+layout.AddCrossing("cp", 100, RoadWidthRange3D.Full, CrossingShape3D.Rectangle(10));
+layout.AddCrossing("finish", 0, RoadWidthRange3D.Full, CrossingShape3D.Rectangle(10));
+
+RoadPoint3D[] points =
+[
+    new(new Vector3(0, 0, 0), 18),
+    new(new Vector3(0, 0, -120), 18),
+    new(new Vector3(120, 6, -120), 22, 12),
+    new(new Vector3(120, 0, 0), 18)
+];
+var track = CourseBuilder3D.CreateRoad(points, loop: true,
+    options: new CourseBuildOptions3D { RoadLayout = layout, AdhesionMax = 150 });</code></pre>
+        <p>「arrows」は見た目を選ぶ名前です。これだけでは画像を読み込みません。描画時に該当パーツへ矢印の素材を渡してください。生成後に layout を書き換えても、すでに作った路面や壁は作り直されません。</p>
+        <h2>2. 車を正しい向きに置き、落下時にも同じ処理を使う</h2>
+        <p>ここでは路面から1m浮かせます。ワールドの真上を使うと、逆さの道路で車が路面の裏側に置かれます。地点の Up を使えば、バンクの途中でも路面の上側です。通過前は4m地点、通過後はチェックポイントの10m先に復帰します。</p>
+        <pre><code>var world = track.Course.CreateCollisionWorld();
+var settings = new HoverSettings3D();
+var motor = new HoverMotor3D(world, settings);
+var events = new CourseEventTracker3D(track, settings.Radius);
+bool passed = false;
+int laps = 0;
+float boostSeconds = 0;
+
+CourseLocation3D? Ground() =&gt; motor.State.Contact is { } c &amp;&amp;
+    track.TryLocate(c.FaceId, c.Point, out var here) ? here : null;
+
+void Respawn()
+{
+    if (!track.TryGetAnchor(passed ? "return" : "start", out var p))
+        throw new System.InvalidOperationException("Missing spawn point");
+    var frame = Matrix.CreateWorld(Vector3.Zero, p.Forward, p.Up);
+    motor.Reset(p.Position, Quaternion.CreateFromRotationMatrix(frame), faceId: p.FaceId);
+    events.Reset(p.Position, Ground());
+    boostSeconds = 0;
+}
+Respawn();</code></pre>
+        <p>コースアウトと判断したときも Respawn を呼びます。移動履歴を初期化しないと、落下位置から復帰地点への直線移動としてゲートを通過したことになりかねません。カメラの追従も復帰位置でリセットします。</p>
+        <h2 id="race-tick">3. 一定時間ごとに走行してから判定する</h2>
+        <p>毎描画につき1回ではなく、<code>settings.StepSeconds</code> が経過するたびに Tick を呼びます。throttle は加速の強さ（0～1）、turnRate は旋回速度（ラジアン毎秒）。入場したときだけ1秒の加速を付け、ゲートは順方向だけを数えます。</p>
+        <pre><code>void Tick(float throttle, float turnRate)
+{
+    float dt = settings.StepSeconds;
+    Vector3 forward = Vector3.Transform(Vector3.Forward, motor.State.Orientation);
+    motor.Step(new HoverInput3D {
+        DriveAcceleration = forward * (throttle * 18f + (boostSeconds &gt; 0 ? 12f : 0f)),
+        TurnRate = turnRate
+    });
+    boostSeconds = System.MathF.Max(0, boostSeconds - dt);
+    foreach (var e in events.Update(motor.State.Position, Ground(), dt))
+    {
+        if (e.Phase == CourseEventPhase3D.Enter &amp;&amp; e.Id == "boost") boostSeconds = 1;
+        if (e.Phase != CourseEventPhase3D.Cross || !e.IsForward) continue;
+        if (e.Id == "cp") passed = true;
+        if (e.Id == "finish" &amp;&amp; passed) { laps++; passed = false; }
+    }
+}</code></pre>
+        <h3>1秒だけ走らせてみる</h3>
+        <p>ここまででは Tick の処理を用意しただけです。3つ目のコードの後ろに次を追加します。初期設定では120回で1秒です。</p>
+        <pre><code>var before = motor.State.Position;
+for (int i = 0; i &lt; 120; i++)
+    Tick(1f, 0f);
+System.Diagnostics.Debug.WriteLine($"出発 {before} → 1秒後 {motor.State.Position}");</code></pre>
+        <p>Visual Studio のデバッグ出力で位置が変われば、走行計算は動いています。<code>Tick(0f, 0f)</code> にすると、アクセルを踏まない場合と比較できます。この例は自動でハンドルを切らないので、周回にはカーブに合わせた操作が必要です。</p>
+        <p>この最小例では速度上限や空中の操作を省略しています。完成例では <code>RaceTick</code> を開くと、CP1 → CP2 → ゴールの順序、回復量、ラップタイムをゲーム側で決める箇所が分かります。Mononotonka 本体は、どこを通ったかを通知するだけです。</p>
+        <h2>4. 画面へ出して走りを確かめる</h2>
+        <ol><li>初期化で track.Parts を順に読み、各 part.CreateMesh(Ton.G3D) と StyleId に対応する素材を保持します。矢印は Decal、反復する路面は WrapTexture を有効にします。</li>
+        <li>描画で <a href="class_renderpass3d.html">RenderPass3D</a> を開始し、路面を Matrix.Identity で描き、矢印を重ねます。車体は motor.State の Orientation と Position に合わせて描きます。終了時にメッシュと画像を解放します。</li>
+        <li>最初は順走で1周、次にチェックポイントを飛ばす、逆からゴールを通る、車を復帰させる、の順で試します。後の3つで周回数が増えなければ成功です。</li></ol>
+        <p>このページの短い例は CPU 上で生成・初期配置・120ステップの更新を確認しています。GPU 上の描画や実際のコントローラーによる走行感は未確認です。</p>
+        <p>次は <code>boost</code> の横範囲を 0～0.3 に変更してみましょう。絵と判定が両方とも左側へ移れば、配置データと描画が正しくつながっています。</p>
+    </div>
+</body>
+</html>

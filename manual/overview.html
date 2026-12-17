@@ -12,7 +12,7 @@
     <div class="page-content">
         <img src="logo.png" alt="Mononotonka Logo" style="display: block; margin: 0 auto; max-width: 100%;">
         <h1>Mononotonka Reference Manual</h1>
-        <p>Mononotonkaは、<strong>MonoGame</strong> フレームワークをベースにした、2Dゲーム開発を効率化・簡素化するためのラッパーライブラリです。(現在はPC用のみ)</p>
+        <p>Mononotonkaは、<strong>MonoGame</strong> フレームワークをベースにした、2Dゲーム開発を効率化・簡素化するラッパーライブラリです。3D描画、追従カメラ、静的なコース衝突判定も使えます（PC向け）。</p>
 
         <div class="card" style="border-left: 5px solid #4CAF50;">
             <h3>Getting Started</h3>
@@ -28,6 +28,9 @@
                     <li><strong>2D描画 & エフェクト</strong>:
                         仮想解像度による自動スケーリングに加え、テクスチャなしでのプリミティブ描画（スプライン曲線、稲妻、円弧など）も強力にサポート。
                         レンダーターゲットやスクリーンフィルター（セピア、モノクロ、走査線など）、画面シェイク機能を標準で搭載しています。</li>
+                    <li><strong>3D描画とコース判定</strong>：
+                        <a href="class_tongraphics3d.html"><code>Ton.G3D</code></a> で静的モデルやビルボードを描画し、メイン画面や追加の仮想画面に合成できます。
+                        クラスの役割や最初の描画手順は、<a href="three_d.html">3Dクラスについて</a>、点列からの路面生成は <a href="class_coursebuilder3d.html">CourseBuilder3D</a>、壁とイベントの配置は <a href="class_roadlayout3d.html">RoadLayout3D</a> を参照してください。</li>
                     <li><strong>リソース管理</strong>:
                         画像、フォント、音声ファイルは文字列IDで管理され、大文字小文字を区別しません。不要リソースの自動解放機能（ゆるふわキャッシュ）も備えています。</li>
                     <li><strong>データ管理・UI</strong>:
@@ -47,6 +50,9 @@
                 <dl>
                     <dt><code>Ton.Gra</code> (TonGraphics)</dt>
                     <dd>画像、フォントの読み込みと管理、スプライトの描画、画面シェイク、スクリーンフィルターなどのグラフィックス機能を提供します。</dd>
+
+                    <dt><a href="class_tongraphics3d.html"><code>Ton.G3D</code> (TonGraphics3D)</a></dt>
+                    <dd>メッシュと静的モデルを深度付きの3Dパスで描画し、選択中の描画先に合成します。</dd>
 
                     <dt><code>Ton.Sound</code> (TonSound)</dt>
                     <dd>BGM (MP3/OGG) と SE (WAV) の再生管理、音量調節、フェード処理を行います。</dd>

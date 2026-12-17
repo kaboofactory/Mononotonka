@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>3Dクラスについて - Mononotonka</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="page-content">
+        <h1>はじめての3D：箱を置いて、見る場所を変えてみよう</h1>
+        <p>机の上にサイコロを置いたところを想像してください。正面から見ると、見えるのは四角い面が1つだけ。少し右に回って上からのぞくと、同じサイコロでも3つの面が見えます。この違いをゲーム画面で試してみましょう。</p>
+        <p>まずは <a href="#first-box">箱を表示する</a> → <a href="#viewpoint">カメラを動かす</a> → <a href="#second-box">箱をもう1個置く</a> の順に進みます。画像や3Dモデルの準備は不要です。</p>
+        <h2 id="first-box">1. 正面から箱を見てみよう</h2>
+        <p>付属のサンプルが起動できる状態から始めます。ここでは、ゲームの画面をひとつの「シーン」と呼びます。最初に開くシーンを、練習用の画面に一時的に切り替えます。</p>
+        <ol>
+            <li>Visual Studio で <b>Mononotonka</b> プロジェクトに <code>First3DScene.cs</code> を追加します。<code>GameMain.cs</code> と同じ場所です。</li>
+            <li>新しいファイルの中身を、次のコードで丸ごと置き換えます。今は全部の行を理解しなくても大丈夫です。</li>
+        </ol>
+        <pre><code>using Microsoft.Xna.Framework;
+
+namespace Mononotonka;
+
+internal sealed class First3DScene : IScene
+{
+    private readonly Camera3D _camera = new();
+    private Mesh3D _box = null!;
+
+    public void Initialize()
+    {
+        // 箱の正面から、まっすぐ中心を見ます。
+        _camera.LookAt(
+            new Vector3(0, 0, 5),  // カメラの位置
+            Vector3.Zero,          // 見る場所（箱の中心）
+            Vector3.Up);           // 画面の上にする方向
+
+        // 幅・高さ・奥行きがすべて 1 m の金色の箱を作ります。
+        _box = Ton.G3D.CreateBox(Vector3.One, Color.Gold);
+    }
+
+    public void Update(GameTime gameTime)
+    {
+        // 今回は箱もカメラも動かさないので、更新は不要です。
+    }
+
+    public void Draw()
+    {
+        var settings = new RenderSettings3D { ClearColor = new Color(16, 26, 43) };
+        using (var pass = Ton.G3D.Begin(_camera, settings))
+        {
+            // 箱を中心に置いたまま描きます。
+            pass.Draw(_box, Matrix.Identity);
+        }
+    }
+
+    public void Terminate()
+    {
+        _box.Dispose();
+    }
+}</code></pre>
+        <p>次に <code>GameMain.cs</code> の <code>Initialize()</code> にある次の1行を探します。</p>
+        <pre><code>Ton.Scene.Change(new SampleSelectScene());</code></pre>
+        <p>この行を次のように書き換え、保存して実行します。</p>
+        <pre><code>Ton.Scene.Change(new First3DScene());</code></pre>
+        <div class="card"><b>中央に金色の正方形が見えたら成功です。</b> 箱の真正面にカメラがあるので、奥行きはまだ見えません。次の手順で側面を見てみましょう。</div>
+        <p>サンプル一覧が出た場合は、起動時の <code>Initialize()</code> を変更したか確認してください。練習が終わったら、上の1行を <code>SampleSelectScene</code> に戻すと、再び一覧から選べます。</p>
+        <h2 id="viewpoint">2. カメラを右に動かして、少し上から見る</h2>
+        <p>ゲームを停止して、<code>First3DScene.cs</code> の <code>_camera.LookAt</code> にある <code>new Vector3(0, 0, 5)</code> だけを変えます。表の上から順に、1回ずつ実行してみてください。</p>
+        <table>
+            <thead><tr><th>カメラの位置</th><th>どこから見る？</th><th>見えるもの</th></tr></thead>
+            <tbody>
+                <tr><td><code>new Vector3(0, 0, 5)</code></td><td>真正面</td><td>正面だけ</td></tr>
+                <tr><td><code>new Vector3(3, 0, 5)</code></td><td>右に3 m移動</td><td>正面と右側面</td></tr>
+                <tr><td><code>new Vector3(3, 2, 5)</code></td><td>さらに2 m上へ</td><td>正面、右側面、上面</td></tr>
+            </tbody>
+        </table>
+        <p><code>Vector3</code> は3つの数をひとまとめにしたものです。位置を表すときは左から <b>X（左右）、Y（上下）、Z（奥行き）</b> の順です。最初の正面から見て、プラスの向きは右、上、手前です。2Dの画面で下に行くほどYが増えるのとは逆に、ここではYを増やすと高くなります。</p>
+        <p>箱の中心はずっと <code>(0, 0, 0)</code> にあります。この場所を<b>原点</b>と呼び、コードでは <code>Vector3.Zero</code> と書けます。<a href="class_camera3d.html">カメラ</a>の見る先を原点に固定しているので、カメラを動かしても箱は画面の中央に映ります。</p>
+        <h2 id="second-box">3. 同じ箱をもう1個、右に置く</h2>
+        <p>位置の違いを見やすくするため、カメラを最初の <code>new Vector3(0, 0, 5)</code> に戻します。次に <code>Draw()</code> の中の <code>pass.Draw</code> を次の2行に置き換えます。</p>
+        <pre><code>pass.Draw(_box, Matrix.Identity);                         // 中央の箱
+pass.Draw(_box, Matrix.CreateTranslation(1.5f, 0f, 0f)); // 右の箱</code></pre>
+        <p>中央と右に同じ大きさの箱が並びます。<code>Matrix.Identity</code> はそのまま置く指定、<code>Matrix.CreateTranslation</code> は指定した距離だけずらして置く指定です。<code>1.5f</code> の末尾の <code>f</code> は、C#で小数を扱う型の指定です。</p>
+        <div class="card"><b>奥行きを試してみよう</b><p>2行目の数字を <code>(1.5f, 0f, -2f)</code> に変えると、右の箱が奥に移動して小さく見えます。箱の大きさは同じです。今度は <code>(1.5f, 0f, 1f)</code> にして、手前に近づけてみてください。</p></div>
+        <h2>コードを読み返すときの目印</h2>
+        <ul>
+            <li><b>Initialize</b> はシーンを開いたときの準備です。<a href="class_tongraphics3d.html">Ton.G3D</a> の <code>CreateBox</code> で箱の形を作ります。この形のデータを「メッシュ」と呼びます。</li>
+            <li><b>Update</b> は時間が進むたびに位置や向きを更新します。今回はどちらも固定なので中身は空です。動く車や人物を追うときは <a href="class_followcamera3d.html">FollowCamera3D</a> をここで更新します。</li>
+            <li><b>Draw</b> は画面を描きます。<code>Begin</code> から始まる <code>using</code> の中で、同じカメラに映したいものを <a href="class_renderpass3d.html">pass.Draw</a> で順に描きます。点数などの2D文字はこのブロックを閉じた後に <code>Ton.Gra</code> で描きます。</li>
+            <li><b>Terminate</b> はシーンを閉じるときの片付けです。今回は同じ形を2回描いたので、作った箱は1個です。<code>Dispose()</code> も1回だけ呼びます。</li>
+        </ul>
+        <h2>次に試したいことを選ぼう</h2>
+        <p>ここからは目的別の例です。必要な項目だけ開いてください。コードはそれぞれの処理を抜き出したもので、最初の例に続けて貼り付ける必要はありません。</p>
+        <details class="card">
+            <summary><b>箱を自作の形やモデルに替えたい</b></summary>
+            <p>立体の表面は小さな三角形の集まりです。三角形の角を「頂点」と呼びます。</p>
+        <p>頂点の座標と、どの3点を結んで三角形にするかを自分で指定するなら <code>Ton.G3D.CreateMesh</code> を使います。形はそのままで見た目だけ変えるなら、<code>Draw</code> の第3引数に <code>Material3D</code> を渡します。<code>Tint</code> は元の色に掛ける色、<code>Texture</code> は表面に貼る画像です。</p>
+        <p>Blenderで作った木を置く場合は、FBXと必要な画像をMonoGameのコンテンツビルドツール（MGCB）でビルドします。モデルの登録名が <code>models/tree</code> なら、上の例の <code>_box</code> 関連の行を次のように置き換えます。ファイルの拡張子は付けません。</p>
+        <pre><code>private Model3D _tree = null!;                 // フィールド
+_tree = Ton.G3D.LoadModel("models/tree");     // Initialize 内
+pass.DrawModel(_tree, Matrix.Identity);        // Draw の using 内
+_tree.Dispose();                               // Terminate 内</code></pre>
+        </details>
+        <details class="card">
+            <summary><b>足元から床までの距離を知りたい</b></summary>
+            <p>足元から下に向けて見えない線を伸ばし、最初に床に当たるまでの長さを測ります。これを「レイキャスト」と呼びます。</p>
+        <p>床を描いただけでは、キャラクターは床をすり抜けます。見せる形と、ぶつかる場所を判定する形は別です。<a href="class_course3d.html">Course3D</a> は判定用の面や路面の性質を持ち、<a href="class_collisionworld3d.html">CollisionWorld3D</a> はそれらの面に当たるかを調べます。</p>
+        <pre><code>// Initialize 内：stream は判定用の course.json を開いたストリーム
+var course = Course3D.Load(stream);
+_world = course.CreateCollisionWorld(); // フィールドに保持
+
+// Update 内：足元から真下に10 mの線を伸ばす
+if (_world.TryRaycast(feet, Vector3.Down, 10f, CollisionMask3D.Road, out var hit))
+{
+    float distance = hit.Distance; // 足元から路面までの距離（m）
+}</code></pre>
+        <p><code>feet</code> は足元の位置（<code>Vector3</code>）です。戻り値が <code>false</code> なら、この範囲に路面はありません。距離を調べても位置は自動では変わらないので、結果を使って着地させるか、落下を続けるかを決めます。</p>
+        </details>
+        <details class="card" id="render-target-3d">
+            <summary><b>画面の隅に小さな地図を出したい</b></summary>
+            <p>上から見た景色をいったん別の画面に描き、それを画像として元の画面の右下に重ねます。この描き込み先を「レンダーターゲット」と呼びます。</p>
+        <p>小画面用のレンダーターゲットは初期化時に作り、シーン終了時に破棄します。<code>Begin</code> は、その時点の描画先のサイズを使います。深度は3D側で用意するため、追加仮想画面に深度バッファを設定する必要はありません。</p>
+        <pre><code>// シーン初期化時
+Ton.Gra.CreateRenderTarget("CourseOverview", 280, 208);
+
+// Draw 内（overviewCamera と roadMesh は初期化済み）
+var previousTarget = Ton.Gra.CurrentTargetName;
+Ton.Gra.SetRenderTarget("CourseOverview");
+try
+{
+    using (var pass = Ton.G3D.Begin(overviewCamera))
+    {
+        pass.Draw(roadMesh, Matrix.Identity);
+    }
+    // 選択中の追加画面にマーカーなどを重ねる場合はここで描画
+}
+finally
+{
+    Ton.Gra.SetRenderTarget(previousTarget);
+}
+Ton.Gra.Draw("CourseOverview",
+    Ton.Gra.CurrentTargetWidth - 280 - 16,
+    Ton.Gra.CurrentTargetHeight - 208 - 16);
+
+// シーン終了時
+Ton.Gra.ReleaseRenderTarget("CourseOverview");</code></pre>
+        <p>2D機能を初期化しない別のゲームに組み込む場合は <code>TonGraphics3D.CreateStandalone(game)</code> で描画機能を作り、ゲーム終了時に呼び出し側で解放します。</p>
+        </details>
+        <details class="card">
+            <summary><b>点を並べて道を作りたい</b></summary>
+            <p>道路の中心を通る点を順番に決めると、その点をつなぐ道を作れます。</p>
+        <p>形状をファイルで用意しなくても、<a href="class_coursebuilder3d.html">CourseBuilder3D</a> で通常路やパイプを作れます。壁やイベントは <a href="class_roadlayout3d.html">RoadLayout3D</a> で登録します。</p>
+        </details>
+        <h2>実際のゲームで試す</h2>
+        <p id="sample18">サンプル18の操作方法、コース紹介、実装手順は <a href="hover_race.html#sample18">ホバーレースの作り方</a> にまとめています。</p>
+        <h2 id="sample19">応用例：浮島ジャンプ</h2>
+        <p>サンプル一覧で <b>19：浮島ジャンプ</b> を開きます。立方体の部屋の中で、丸い足場を8つ登り、ジャンプで頭が天井に触れればクリアです。中間の足場に着地するとチェックポイントになり、以降は落ちてもそこに戻ります。足元の印でキャラクターの真下が分かります。足場には上から着地でき、側面や下面では止まりません。カメラは向きを固定したまま高さを追い、手前の壁と天井は中が見えるように一部を省いて描画しています。</p>
+        <ul>
+            <li><b>矢印キー／左スティック</b>：移動。<b>Space／A</b>：ジャンプ。</li>
+            <li><b>V／ゲームパッドの Y</b>：外から見下ろす視点と、箱の内側から追う視点を切り替えます。</li>
+            <li>箱の中では<b>右スティック</b>の左右でキャラクターの周りを回り、上で見上げ、下で見下ろします。離すとその角度を保ちます。<b>右スティック押し込み（R3）</b>で初期の向きに戻せます。壁際では部屋に収まるよう視点を自動調整します。</li>
+            <li><b>R／X</b>：やり直し。<b>Backspace／ゲームパッドの Back</b>：サンプル一覧。<b>Esc</b>：アプリ終了。</li>
+        </ul>
+        <p>箱の内側の視点は、カメラを半径のある球に見立て、壁・床・天井の少し手前に留めます。壁際では距離を詰め、復帰や視点切替では古い追従位置を持ち越しません。箱の境界と追従の決め方はサンプル側です。室内では <a href="class_camera3d.html#ground-move">TryGetGroundMove</a> にキャラクターの足元を渡して、画面から見た入力方向をワールド座標の X/Z に変換します。</p>
+        <p>丸い足場のメッシュは <code>CreateCylinder</code>、カメラは <a href="class_camera3d.html">Camera3D</a>、カメラを向く絵は <a href="class_renderpass3d.html">DrawBillboard</a> を使えます。入力は <a href="class_toninput.html">Ton.Input</a> で取得します。足場メッシュを描くだけでは着地できません。足場の配置、移動と着地、チェックポイント、復帰、ゴールをサンプル側で定義する例であり、汎用の3Dキャラクター制御テンプレートではありません。</p>
+        <p>CPU側の試験：<code>dotnet run --project tests/ThreeD.Smoke/ThreeD.Smoke.csproj</code>。</p>
+    </div>
+</body>
+</html>

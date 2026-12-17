@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class: Course3D</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="page-content">
+        <h1>Class: Course3D</h1>
+        <h2>床のデータから、足元までの距離を測る</h2>
+        <p>画面に見える床とは別に、ゲームは「ここに床がある」と判定するための面を使います。<code>Course3D</code> はその面を持ち、<code>CreateCollisionWorld</code> で距離や衝突を調べられるようにします。</p>
+        <pre><code>// 初期化時に、奥へ100 m伸びる道を作る
+var track = CourseBuilder3D.CreateRoad(
+    new[] { Vector3.Zero, new Vector3(0, 0, -100) }, width: 10f);
+Course3D course = track.Course;
+var world = course.CreateCollisionWorld();
+
+// 床から3 m上の点から真下を調べる
+var feet = new Vector3(0, 3, -10);
+if (world.TryRaycast(feet, Vector3.Down, 5f, CollisionMask3D.Road, out var hit))
+    System.Diagnostics.Debug.WriteLine(hit.Distance);</code></pre>
+        <p>出力は約3です。足元のXを0から8に変えると道幅の外になるので、何も出力されません。<code>world</code> は同じコースを使う間は取っておき、足元の位置だけを変えて繰り返し調べます。</p>
+        <h3>ファイルから同じ仕組みを使うには</h3>
+        <p>ページ末尾のJSONを <code>course.json</code> として保存し、実行時に読み込める場所に置きます。上の例の道を作る部分だけを次の2行に替えます。ファイルの例は三角形1枚なので、足元も <code>new Vector3(1, 3, -1)</code> に替えてください。</p>
+        <pre><code>using var file = System.IO.File.OpenRead("course.json");
+Course3D course = Course3D.Load(file);</code></pre>
+        <p><code>vertices</code> は三角形の角の一覧です。<code>indices</code> の [0, 1, 2] は、一覧の先頭から3点を結ぶ指定です。<code>materialId</code> はその面で使う滑りやすさなどの設定名です。</p>
+        <hr>
+        <p>バージョン1のコース JSON を読み取り、頂点・三角形・区間・路面材質を読み取り専用データとして保持します。GPU は不要です。座標・距離はメートル単位です。</p>
+        <p>点列から直接作る場合は <a href="class_coursebuilder3d.html">CourseBuilder3D</a> を使います。生成結果の <code>Course</code> からも同じように衝突判定を作れます。JSON を経由する必要はありません。</p>
+        <h2>メソッド</h2>
+        <div class="card"><div class="method-sig">static Course3D Load(Stream json)</div><p><code>json</code>：読み取り可能な JSON のストリーム。検証済みのコースを返します。形式や参照の不正は <code>InvalidDataException</code>（問題の箇所を含む）、読み取り不能なストリームは <code>ArgumentException</code>、入出力の失敗は <code>IOException</code> です。</p></div>
+        <div class="card"><div class="method-sig">CollisionWorld3D CreateCollisionWorld()</div><p>このコースから静的な衝突照会用データを作って返します。引数はありません。フレームごとではなく、コースを切り替えた時に作ります。</p></div>
+        <h2>公開プロパティと関連型</h2>
+        <p>「いま車が乗っている床は滑りやすいか」を調べてみましょう。コースは小さな三角形の集まりです。まず足元の三角形を見つけ、そこに書かれた材質の名前を使って、滑りやすさを調べます。</p>
+        <div class="card">
+            <b>面の番号 → 三角形 → 材質の名前 → 横滑りのしやすさ</b>
+            <p>下の<a href="#course-json">サンプルJSON</a>では、三角形は1枚だけです。最初の面の番号は <code>0</code>、その面の材質は <code>"normal"</code>、横滑りを抑える値は <code>7</code> です。</p>
+        </div>
+        <p>以下の例は、そのJSONを <code>Course3D.Load</code> で読み込んだ直後に試せます。<code>course</code> は読み込んだコースです。</p>
+        <pre><code>var face = course.Faces[0];                       // 最初の三角形
+var material = course.Materials[face.MaterialId];  // "normal" の設定
+var segment = course.Segments[face.SegmentId];     // "road" の区間
+System.Diagnostics.Debug.WriteLine(material.LateralGrip); // 7</code></pre>
+        <p>実際のゲームでは、足元の面は移動するたびに変わります。ページ冒頭の <code>TryRaycast</code> で床が見つかったときに、<code>0</code> の代わりに <code>hit.Surface.FaceId</code> を使います。面が変わっても同じ手順で材質を取得できます。</p>
+        <h3>Course3D ── コースのどこを調べるか</h3>
+        <p>一覧（<code>IReadOnlyList</code>）は0から始まる番号で、辞書（<code>IReadOnlyDictionary</code>）は名前で探します。どちらも読み取り専用です。たとえば <code>Faces[0]</code> は最初の面、<code>Materials["normal"]</code> は normal という名前の材質です。</p>
+        <table>
+            <thead><tr><th>プロパティ</th><th>何を表すか</th><th>demo での値・使い方</th></tr></thead>
+            <tbody>
+                <tr><td><code>int Version</code></td><td>読み込むデータの書き方を表す形式番号です。</td><td><code>1</code>。コースの周回数や更新回数とは別です。</td></tr>
+                <tr><td><code>string Id</code></td><td>コースを区別する名前です。</td><td><code>"demo"</code>。どのコースを読み込んだかログに出すときに使えます。</td></tr>
+                <tr><td><code>Vertices</code></td><td>三角形の角になる点（頂点）の位置を並べた一覧です。各点は X・Y・Z の3つの数を持つ Vector3 で、単位は m です。</td><td><code>course.Vertices[1]</code> は (5, 0, 0)。原点から右へ5 mの点です。</td></tr>
+                <tr><td><code>Faces</code></td><td>当たり判定に使う三角形（CourseFace3D）の一覧です。</td><td><code>course.Faces.Count</code> は1。面の番号は、この一覧での位置です。</td></tr>
+                <tr><td><code>Materials</code></td><td>名前から走行時の性質（RoadMaterial3D）を調べる辞書です。</td><td><code>course.Materials["normal"]</code>。同じ設定を複数の面で共有できます。</td></tr>
+                <tr><td><code>Segments</code></td><td>名前から道の区間（CourseSegment3D）を調べる辞書です。</td><td><code>course.Segments["road"]</code>。進行方向や次の区間を調べます。</td></tr>
+            </tbody>
+        </table>
+        <h3>CourseFace3D ── 三角形の場所と向きを調べる</h3>
+        <p>三角形には、角の座標そのものではなく、座標を探すための番号が3つ入っています。隣の三角形と同じ角を使う場合、同じ頂点番号を指定できます。</p>
+        <pre><code>var a = course.Vertices[face.Indices[0]]; // (0, 0, 0)
+var b = course.Vertices[face.Indices[1]]; // (5, 0, 0)
+var c = course.Vertices[face.Indices[2]]; // (0, 0, -10)</code></pre>
+        <table>
+            <thead><tr><th>プロパティ</th><th>何を表すか</th><th>demo での値・使い方</th></tr></thead>
+            <tbody>
+                <tr><td><code>Indices</code></td><td>3つの角がそれぞれ頂点一覧の何番目かを示す整数の一覧です。</td><td><code>[0, 1, 2]</code>。並び順を逆にすると、面の表と裏も逆になります。</td></tr>
+                <tr><td><code>string MaterialId</code></td><td>この面が使う走行用の材質名です。</td><td><code>"normal"</code>。Materials で探します。</td></tr>
+                <tr><td><code>string SegmentId</code></td><td>この面が属する区間名です。</td><td><code>"road"</code>。Segments で探します。</td></tr>
+                <tr><td><code>CollisionMask3D Layer</code></td><td>何のための面かを表します。Road は路面、Wall は壁、None は通過を検出するセンサーです。</td><td><code>Road</code>。真下の床だけを探すときはこの種類に絞ります。</td></tr>
+                <tr><td><code>RoadSide3D? Side</code></td><td>路面の種類です。末尾の ? は、値がない場合もあるという意味です。</td><td><code>Flat</code>。壁やセンサーでは <code>null</code> です。</td></tr>
+                <tr><td><code>Vector3 Normal</code></td><td>面から垂直に表側へ伸びる、長さ1の矢印です。これを法線と呼びます。</td><td><code>(0, 1, 0)</code>。この床は真上を向いています。</td></tr>
+                <tr><td><code>AdjacentFaceIds</code></td><td>同じ頂点番号の辺を共有している隣の三角形の番号です。</td><td><code>[]</code>。今回は1枚だけなので隣の面はありません。</td></tr>
+            </tbody>
+        </table>
+        <h3>RoadSide3D ── どちら側を走るか</h3>
+        <ul>
+            <li><b>Flat</b> は普通の道です。坂道や、横に傾いたカーブも含みます。</li>
+            <li><b>Outside</b> はパイプの外側です。缶の外側を走るイメージで、法線は缶の中心から外へ向きます。</li>
+            <li><b>Inside</b> はパイプの内側です。トンネルの内壁を走るイメージで、法線は管の中心へ向きます。</li>
+        </ul>
+        <h3>RoadMaterial3D ── 氷の道と普通の道を作り分ける</h3>
+        <p>ここでいう材質は車の走り方を決める設定です。氷の画像を貼っただけでは車は滑りません。<a href="class_hovermotor3d.html">HoverMotor3D</a> は、車が乗っている面の材質を調べて動きを変えます。</p>
+        <ul>
+            <li><b>Id</b>（文字列）は材質の名前です。例では <code>material.Id</code> が <code>"normal"</code> です。</li>
+            <li><b>LateralGrip</b>（小数、単位は 1/s）は横滑りをどれくらい早く止めるかを決めます。例の <code>7</code> を <code>1</code> に下げると、ハンドルを切った後も横に流れやすくなります。<code>0</code> ではこの設定による横速度の減少がなくなります。</li>
+            <li><b>AdhesionMax</b>（小数、単位は m/s²）は車を路面に引き付けておける加速度の上限です。例では <code>80</code> です。丘の頂上で路面に沿うために必要な値が <code>90</code> なら、上限を超えるため車は路面から離れます。路面から押し返す力にはこの上限を使いません。</li>
+        </ul>
+        <p>雪道で横に滑らせたいなら LateralGrip を、高速で丘を越えたときに浮き上がりやすくしたいなら AdhesionMax を下げて試します。変更するのは読み込み元の JSON です。読み込み直すと、同じ材質名を使うすべての面に反映されます。</p>
+        <h3>CourseSegment3D ── 道の向きと、次に進める区間を調べる</h3>
+        <p>道を直線、カーブ、分岐などに分けたひとまとまりを「区間」と呼びます。1区間に三角形が何枚あっても構いません。例の <code>segment.Id</code> は区間名を表す文字列 <code>"road"</code> です。</p>
+        <ul>
+            <li><b>Center</b> は道の中心を進行順に並べた位置の一覧です。例では <code>Center[0]</code> が (0, 0, 0)、<code>Center[1]</code> が (0, 0, −10) なので、奥に10 m進みます。パイプでは管の中心を通る線です。</li>
+            <li><b>Up</b> は中心線の各点で、道を作るときにどちらを上とするかを示す長さ1の矢印です。例の <code>Up[0]</code> と <code>Up[1]</code> はどちらも (0, 1, 0) です。パイプの側面のように、車が乗る面の <code>Normal</code> とは向きが異なる場合があります。</li>
+            <li><b>NextIds</b> はこの先につながる区間名の一覧です。例の JSON は <code>"next":[]</code> なので、ここが終点です。</li>
+            <li><b>PreviousIds</b> はこの区間へ入ってくる区間名の一覧です。読み込み時に全区間の <code>next</code> から自動で求めます。例では空です。</li>
+        </ul>
+        <p>例えば、道 A の先で B と C に分岐するなら、A の JSON に <code>"next":["B","C"]</code> と書きます。B と C もそれぞれ区間として登録しておきます。すると B と C の PreviousIds に A が入ります。</p>
+        <pre><code>foreach (string nextId in segment.NextIds)
+{
+    var next = course.Segments[nextId];
+    System.Diagnostics.Debug.WriteLine(next.Center[0]); // 次の区間の始点
+}</code></pre>
+        <p>三角形のすぐ隣を探すときは <code>face.AdjacentFaceIds</code>、進行方向の分岐を探すときは <code>segment.NextIds</code> を使います。立体交差で頭上に別の道があっても、近いというだけで次の区間にはなりません。</p>
+        <h2 id="course-json">JSON の最小例：三角形1枚の路面</h2>
+        <pre><code>{
+          "version": 1,
+          "id": "demo",
+          "materials": [{"id":"normal","lateralGrip":7,"adhesionMax":80}],
+          "segments": [{"id":"road","center":[[0,0,0],[0,0,-10]],"up":[[0,1,0],[0,1,0]],"next":[]}],
+          "vertices": [[0,0,0],[5,0,0],[0,0,-10]],
+          "faces": [{"indices":[0,1,2],"segmentId":"road","materialId":"normal","layer":"road","side":"flat"}]
+        }</code></pre>
+        <p>中心線と上方向は同数で2点以上。上方向は単位ベクトルで、中心線と平行にしません。面は頂点・区間・材質を参照します。<code>layer</code> は <code>road</code> / <code>wall</code> / <code>sensor</code> を指定し、<code>side</code> は路面だけに指定します。パイプでは走行面の法線が外周なら外向き、内周なら内向きになるようにします。</p>
+        <pre><code>using var json = File.OpenRead("course.json");
+        Course3D course = Course3D.Load(json);
+        CollisionWorld3D world = course.CreateCollisionWorld();
+        float grip = course.Materials["normal"].LateralGrip;</code></pre>
+        <p>関連：<a href="class_collisionworld3d.html">CollisionWorld3D</a></p>
+    </div>
+</body>
+</html>

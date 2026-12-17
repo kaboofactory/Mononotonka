@@ -44,6 +44,7 @@
 
   <ItemGroup>
     <Compile Remove="tools/FontSpriteFontGenerator/**/*.cs" />
+    <Compile Remove="tests/**/*.cs" />
   </ItemGroup>
 
   <Target Name="GenerateTonLocalizationSpriteFont"

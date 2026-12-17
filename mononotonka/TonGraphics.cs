@@ -17,6 +17,15 @@ namespace Mononotonka
         private Game _game;
         private GraphicsDeviceManager _graphics;
         private SpriteBatch _spriteBatch;
+        internal bool BatchActive { get; private set; }
+        internal bool In3DPass { get; set; }
+        internal Vector2 CompositeOffset => _currentTargetName == null ? _shakeOffset : Vector2.Zero;
+
+        private void Require2D()
+        {
+            if (In3DPass)
+                throw new InvalidOperationException("Ton.Gra は Ton.G3D.Begin の using を閉じた後に使用してください。");
+        }
         private SpriteFont _defaultFont;
         private Dictionary<string, bool> _targetUseAA = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         private TonBlendState _currentBlendState;
@@ -847,6 +856,7 @@ namespace Mononotonka
         /// <param name="targetName">ターゲット名（nullの場合は仮想画面）</param>
         public void SetRenderTarget(string targetName = null)
         {
+            Require2D();
             if (targetName != null && !_renderTargets.ContainsKey(targetName))
             {
                 Ton.Log.Error($"[Graphics] SetRenderTarget failed: target '{targetName}' not found.");
@@ -968,6 +978,7 @@ namespace Mononotonka
         /// <param name="color">クリアする色（省略時は黒）</param>
         public void Clear(Color? color = null)
         {
+            Require2D();
             _game.GraphicsDevice.Clear(color ?? Color.Black);
         }
 
@@ -977,6 +988,7 @@ namespace Mononotonka
         /// </summary>
         public void Begin()
         {
+            Require2D();
             // ターゲットが設定されていない（デフォルト）の場合、毎フレーム仮想画面をセットする必要がある
             // (End()でバックバッファに戻されているため)
             if (_currentTargetName == null)
@@ -995,6 +1007,7 @@ namespace Mononotonka
 
             _currentBlendState = TonBlendState.AlphaBlend; // デフォルト設定
             _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, sampler, null, null, null, transform);
+            BatchActive = true;
         }
 
         /// <summary>
@@ -1004,6 +1017,7 @@ namespace Mononotonka
         /// <param name="blend">適用するブレンドステート</param>
         public void SetBlendState(TonBlendState blend)
         {
+            Require2D();
             _spriteBatch.End();
             var sampler = GetAntiAliasing(_currentTargetName) ? SamplerState.LinearClamp : SamplerState.PointClamp;
             Matrix transform = Matrix.Identity;
@@ -1023,7 +1037,9 @@ namespace Mononotonka
 
         public void End()
         {
+            Require2D();
             _spriteBatch.End();
+            BatchActive = false;
             
             // 仮想画面への描画が終わった場合、それをバックバッファ（実画面）へ描画する
             if (_currentTargetName == null)
@@ -1085,7 +1101,9 @@ namespace Mononotonka
         /// </summary>
         public void SuspendBatch()
         {
+            Require2D();
             _spriteBatch.End();
+            BatchActive = false;
         }
 
         /// <summary>
@@ -1094,6 +1112,7 @@ namespace Mononotonka
         /// </summary>
         public void ResumeBatch()
         {
+            Require2D();
             var sampler = GetAntiAliasing(_currentTargetName) ? SamplerState.LinearClamp : SamplerState.PointClamp;
             
             Matrix transform = Matrix.Identity;
@@ -1106,6 +1125,7 @@ namespace Mononotonka
             if (_currentBlendState == null) _currentBlendState = TonBlendState.AlphaBlend;
 
             _spriteBatch.Begin(SpriteSortMode.Deferred, _currentBlendState.State, sampler, null, null, null, transform);
+            BatchActive = true;
         }
 
         /// <summary>

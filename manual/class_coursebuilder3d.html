@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class: CourseBuilder3D</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="page-content">
+        <h1>Class: CourseBuilder3D</h1>
+        <h2>長さ100 mの道を1本作る</h2>
+        <p>道の真ん中を通る線を決めてから、左右に幅を付けます。<code>CreateRoad</code> に渡す2点はスタートと終点です。次の例では原点から奥へ進みます。</p>
+        <pre><code>var points = new[] { Vector3.Zero, new Vector3(0, 0, -100) };
+var track = CourseBuilder3D.CreateRoad(points, width: 10f);
+var halfway = track.Sample(50f);
+var width = track.WidthAt(50f);</code></pre>
+        <p>道は中心から左右に5 mずつ広がります。<code>halfway.Position</code> はほぼ (0, 0, −50)、<code>width</code> は10です。まずはデバッガーでこの2つを確認できます。ここまでで用意できたのは道のデータです。</p>
+        <h3>画面に道を映す</h3>
+        <p><a href="three_d.html#first-box">箱の練習用シーン</a>では、上のコードを Initialize に置き、箱を作る行とカメラ設定を次の2行に替えます。Draw と Terminate はそのまま使えます。</p>
+        <pre><code>_box = track.CreateMesh(Ton.G3D, Color.SlateGray);
+_camera.LookAt(new Vector3(0, 8, 8), halfway.Position, Vector3.Up);</code></pre>
+        <h3>スタート地点に車を置くには</h3>
+        <pre><code>// 始点から5 m、道の中央、路面から1 m上を調べる
+if (track.TrySampleRoadSurface(5f, .5f, 1f, out var start))
+{
+    Vector3 position = start.Position;
+    Matrix pose = Matrix.CreateWorld(position, start.Forward, start.Up);
+}</code></pre>
+        <p><code>pose</code> は車を置く位置と向きをまとめた値です。車の描画で <code>pass.Draw(car, pose)</code> に渡すと、傾いた道でも車の上方向が路面に合います。生成した道に名前付きのスタート地点や壁を付けるには <a href="class_roadlayout3d.html">RoadLayout3D</a> に進みます。</p>
+        <h3>幅を変える、またはパイプにする</h3>
+        <pre><code>var widening = CourseBuilder3D.CreateRoad(new[] {
+    new RoadPoint3D(Vector3.Zero, 10f),
+    new RoadPoint3D(new Vector3(0, 0, -100), 20f)
+});
+var endDistance = widening.GetControlPointDistance(1);
+
+// 同じ2点を管の中心に使う。半径5 mなので直径は10 m
+var pipe = CourseBuilder3D.CreatePipe(points, radius: 5f);
+if (pipe.TrySamplePipeSurface(20f, .25f, 1f, out var onPipe))
+{
+    Vector3 carPosition = onPipe.Position;
+}</code></pre>
+        <p>パイプの <code>Sample(20f)</code> は管の中心です。車を置くときは円周上の位置も指定します。上の <code>.25f</code> は基準から円周を4分の1進んだ場所です。</p>
+        <hr>
+        <p>点列を通る滑らかな中心線から、描画用の頂点と衝突用の面を一緒に作る静的クラスです。<a href="hover_race.html">最初の1周を作る手順</a>も参照してください。</p>
+        <h2>生成メソッド</h2>
+        <div class="card"><div class="method-sig">static GeneratedCourse3D CreateRoad(IReadOnlyList&lt;Vector3&gt; points, float width, float bankDegrees = 0, bool loop = false, CourseBuildOptions3D? options = null)</div>
+        <p>通常の路面。通過点は路面上の中央、width は全幅（m）。bankDegrees は進行方向を向いたとき、右端を上げる回転を正とする角度（度）です。</p></div>
+        <div class="card"><div class="method-sig">static GeneratedCourse3D CreateRoad(IReadOnlyList&lt;RoadPoint3D&gt; points, bool loop = false, CourseBuildOptions3D? options = null)</div>
+        <p><code>new RoadPoint3D(position, width, bankDegrees)</code> で通過点ごとに幅と傾きを変えられます。逆さにするには 0 → 90 → 180 度のように途中の向きを指定してください。</p></div>
+        <div class="card"><div class="method-sig">static GeneratedCourse3D CreatePipe(IReadOnlyList&lt;Vector3&gt; points, float radius, bool loop = false, RoadSide3D side = RoadSide3D.Outside, CourseBuildOptions3D? options = null)</div>
+        <p>通過点は管の中心、radius は走行面の半径（m）。外側を走る Outside と、内側を走る Inside では路面の表が逆です。Flat は指定できません。</p></div>
+        <p>開路は2点以上、周回なら3点以上。<code>loop: true</code> では先頭の点を末尾に書きません。隣の点が重なる場合、寸法が正でない場合、急カーブの内側で面がつぶれる場合は点列や幅を見直してください。</p>
+        <h2>CourseBuildOptions3D</h2>
+        <table><thead><tr><th>設定</th><th>使い方</th></tr></thead><tbody>
+        <tr><td>AdhesionMax / LateralGrip</td><td>吸着加速度の上限（m/s²）と横速度の減衰率（1/s）。グリップを小さくすると滑りやすくなります。</td></tr>
+        <tr><td>Surfaces</td><td><code>CourseSurfaceRange3D.BetweenPoints(1, 2, lateralGrip: 1f)</code> なら1番から2番の通過点まで滑りやすくします。ByDistance は距離（m）指定です。styleId だけを変えることもできます。</td></tr>
+        <tr><td>RoadLayout / FloorEvents</td><td>通常路の壁、配置地点、イベントは <a href="class_roadlayout3d.html">RoadLayout3D</a> で登録。パイプには RoadLayout を渡さず、全周幅の床イベントを FloorEvents に指定します。</td></tr>
+        <tr><td>InitialUp / RoadThickness / RadialSegments</td><td>断面の初期上方向、通常路の板厚（m）、管の円周分割（既定16）。板厚は路面より下の見た目です。車を止める壁ではありません。</td></tr>
+        <tr><td>MaxStep / MaxError / MaxAngleDegrees</td><td>分割間隔（m）、曲線を直線で近似する誤差（m）、接線の変化角（度）。小さくすると細かくなり、生成や描画の負荷も上がります。</td></tr>
+        <tr><td>RoadStyleId / SideStyleId / BottomStyleId</td><td>路面・側面・裏面の描画用識別子。物理材質とは独立です。</td></tr>
+        <tr><td>RepeatMeters / WidthRepeatMeters / FitLoop</td><td>縦・横の反復長（m）。横は既定で幅いっぱいに1柄。周回時は既定で縦の反復数を整数にし、始点の V=0 と終端の V=反復数で柄をつなぎます。FitLoop=false で長さを優先すると継ぎ目の柄がずれることがあります。</td></tr>
+        </tbody></table>
+        <h2>戻り値：GeneratedCourse3D</h2>
+        <p><code>Course</code> は <a href="class_course3d.html">Course3D</a>。<code>Length</code> は全長（m）、<code>IsLoop</code> は周回の有無、<code>Side</code> は路面の種類です。</p>
+        <div class="card"><div class="method-sig">CoursePose3D Sample(float distance)</div><p>中心線上の姿勢。開路は端に制限、周回は折り返さず先頭から継続。管では走行面ではなく管の中心です。</p></div>
+        <div class="card"><div class="method-sig">bool TrySampleRoadSurface(float distance, float widthRatio, float height, out CoursePose3D pose)</div><p>通常路の距離（m）、横位置（左0～右1）、路面からの高さ（m）を指定します。成功時には Position と Forward・Right・Up を使って車や看板を置けます。高さは世界のY方向ではなく路面の上方向です。</p></div>
+        <div class="card" id="pipe-placement"><div class="method-sig">bool TrySamplePipeSurface(float distance, float circumferenceRatio, float height, out CoursePose3D pose)</div>
+        <p>パイプの走行面に物を置きます。<code>distance</code> はコースに沿った距離（m）。周回では一周分で折り返し、開路で範囲外なら false です。<code>circumferenceRatio</code> は円周上の位置（0～1）。断面の上が0、右が0.25、下が0.5、左が0.75で、1は0と同じ位置です。ここでいう上下左右はコースの断面基準で、世界座標の上下左右ではありません。</p>
+        <p><code>height</code> は走行面の表向き法線に沿ったオフセット（m）です。正の値は、外周では管の外へ、内周では管の内へ向かいます。平面コースや無効な指定では false です。戻る姿勢を描画や初期配置に使えますが、モデルの登録や当たり判定の追加はこのメソッドでは行いません。</p></div>
+        <div class="card"><div class="method-sig">bool TryGetAnchor(string id, out CoursePose3D pose)</div><p>登録済みの名前で姿勢を探します。見つからない場合は false です。</p></div>
+        <div class="card"><div class="method-sig">bool TryLocate(int faceId, Vector3 point, out CourseLocation3D location)</div><p>同じコースの接地面番号と接地点からコース上の位置を調べます。壁や空中は接地位置にしません。パイプの円周の継ぎ目では、面によって円周比が 0 または 1 になることがあります。円周上では同じ位置として扱います。</p></div>
+        <p>単色の確認には <code>track.CreateMesh(Ton.G3D, Color.SlateGray)</code>、素材ごとに描く場合は <code>track.Parts</code> を使います。各パーツの StyleId を素材に対応付けて <a href="class_renderpass3d.html">RenderPass3D.Draw</a> に渡します。描画メッシュは毎フレーム作り直さず、シーン終了時に解放します。</p>
+    </div>
+</body>
+</html>

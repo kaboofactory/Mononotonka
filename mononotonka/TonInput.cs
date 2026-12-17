@@ -68,6 +68,8 @@ namespace Mononotonka
 
             RegisterButton("Start", Keys.Enter, Buttons.Start);
             RegisterButton("Select", Keys.Space, Buttons.Back);
+            RegisterButton("L3", Keys.None, Buttons.LeftStick);
+            RegisterButton("R3", Keys.None, Buttons.RightStick);
         }
 
         /// <summary>
@@ -307,23 +309,78 @@ namespace Mononotonka
         }
 
         /// <summary>
-        /// 方向入力ベクトルを取得します（キーボードの矢印キー、ゲームパッドのスティック）。
+        /// プレイヤー1の左スティックの傾きを、方向キーと合成せずに取得します。
         /// </summary>
-        public Vector2 GetVector()
+        /// <returns>右が X 正、上が Y 正。各軸は -1 ～ 1。未接続時と入力消費後はゼロです。</returns>
+        public Vector2 GetLeftStick()
+            => _isInputConsumed || !_currentGamePad.IsConnected
+                ? Vector2.Zero
+                : _currentGamePad.ThumbSticks.Left;
+
+        /// <summary>
+        /// プレイヤー1の右スティックの傾きを、方向キーと合成せずに取得します。
+        /// </summary>
+        /// <returns>右が X 正、上が Y 正。各軸は -1 ～ 1。未接続時と入力消費後はゼロです。</returns>
+        public Vector2 GetRightStick()
+            => _isInputConsumed || !_currentGamePad.IsConnected
+                ? Vector2.Zero
+                : _currentGamePad.ThumbSticks.Right;
+
+        /// <summary>
+        /// 矢印キー、十字キー、左スティックを合成した方向ベクトルを取得します。
+        /// </summary>
+        public Vector2 GetVector() => GetVector(useArrowKeys: true, useDPad: true, useLeftStick: true);
+
+        /// <summary>
+        /// キーボードを方向入力に含めるか指定して、方向ベクトルを取得します。
+        /// </summary>
+        /// <param name="includeKeyboard">true は全入力、false はゲームパッドのみです。</param>
+        /// <returns>右が X 正、下が Y 正で、長さは最大 1 です。</returns>
+        public Vector2 GetVector(bool includeKeyboard)
+            => GetVector(useArrowKeys: includeKeyboard, useDPad: true, useLeftStick: true);
+
+        /// <summary>
+        /// 有効にする方向入力を選び、合成した方向ベクトルを取得します。
+        /// </summary>
+        /// <param name="useArrowKeys">登録済みのキーボード方向キー（既定は矢印キー）を使うか。</param>
+        /// <param name="useDPad">登録済みのゲームパッド方向ボタン（既定は十字キー）を使うか。</param>
+        /// <param name="useLeftStick">ゲームパッドの左スティックを使うか。</param>
+        /// <returns>右が X 正、下が Y 正で、長さは最大 1 です。入力消費後はゼロです。</returns>
+        public Vector2 GetVector(bool useArrowKeys = true, bool useDPad = true, bool useLeftStick = true)
         {
             if (_isInputConsumed) return Vector2.Zero;
 
-            Vector2 vec = Vector2.Zero;
-            if (IsPressed("Up")) vec.Y -= 1;
-            if (IsPressed("Down")) vec.Y += 1;
-            if (IsPressed("Left")) vec.X -= 1;
-            if (IsPressed("Right")) vec.X += 1;
-
-            // ゲームパッドのアナログ入力
-            vec += _currentGamePad.ThumbSticks.Left;
-            
-            if (vec.Length() > 1) vec.Normalize();
+            var stick = useLeftStick ? GetLeftStick() : Vector2.Zero;
+            var vec = new Vector2(stick.X, -stick.Y);
+            bool checkPad = useDPad && _currentGamePad.IsConnected;
+            if (IsDirectionPressed("Up", useArrowKeys, checkPad)) vec.Y -= 1;
+            if (IsDirectionPressed("Down", useArrowKeys, checkPad)) vec.Y += 1;
+            if (IsDirectionPressed("Left", useArrowKeys, checkPad)) vec.X -= 1;
+            if (IsDirectionPressed("Right", useArrowKeys, checkPad)) vec.X += 1;
+            if (vec.LengthSquared() > 1) vec.Normalize();
             return vec;
+        }
+
+        /// <summary>
+        /// 有効な入力元に割り当てられた方向キーやボタンが押されているか判定します。
+        /// </summary>
+        /// <param name="direction">登録済みの方向名。</param>
+        /// <param name="checkKeys">キーボードを確認するか。</param>
+        /// <param name="checkPad">接続済みのゲームパッドを確認するか。</param>
+        /// <returns>割り当てられたキーやボタンが一つでも押されていれば true。</returns>
+        private bool IsDirectionPressed(string direction, bool checkKeys, bool checkPad)
+        {
+            if (checkKeys && _keyMap.TryGetValue(direction, out var keys))
+            {
+                foreach (var key in keys)
+                    if (_currentKeyboard.IsKeyDown(key)) return true;
+            }
+            if (checkPad && _buttonMap.TryGetValue(direction, out var buttons))
+            {
+                foreach (var button in buttons)
+                    if (_currentGamePad.IsButtonDown(button)) return true;
+            }
+            return false;
         }
 
         /// <summary>

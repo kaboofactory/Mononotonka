@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class: CollisionWorld3D</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="page-content">
+        <h1>Class: CollisionWorld3D</h1>
+        <h2>足元の高さと、落ちているボールの着地を調べる</h2>
+        <p>床までの距離だけなら細い線、ボールが床に触れる瞬間なら大きさのある球を使います。次の例はどちらも同じ平らな床で試せます。</p>
+        <pre><code>var track = CourseBuilder3D.CreateRoad(
+    new[] { Vector3.Zero, new Vector3(0, 0, -100) }, width: 10f);
+var world = track.Course.CreateCollisionWorld();
+var from = new Vector3(0, 3, -10);
+var to = new Vector3(0, -1, -10);
+var road = CollisionMask3D.Road;
+
+if (world.TryRaycast(from, Vector3.Down, 5f, road, out var ray))
+    System.Diagnostics.Debug.WriteLine(ray.Distance);
+
+if (world.TrySweepSphere(from, to, .5f, road, out var ball))
+    System.Diagnostics.Debug.WriteLine(ball.Center.Y);</code></pre>
+        <p>線は3 m進むと床に届きます。半径0.5 mの球は中心の高さが0.5 mになった時点で床に触れます。<code>Try</code> で始まる関数は、見つかったときだけ <code>true</code> を返します。<code>out var</code> で受け取った結果はそのときだけ使います。</p>
+        <h3>すでに床にめり込んでいるとき</h3>
+        <pre><code>var center = new Vector3(0, .3f, -10);
+if (world.TryGetSphereOverlap(center, .5f, road, out var overlap))
+    center += overlap.Normal * overlap.Depth;</code></pre>
+        <p>平らな床なら、中心を約0.2 m上げてめり込みを解消できます。置けるかどうかだけ知りたいときは <code>world.AnyOverlapSphere(center, .5f, road)</code> で十分です。</p>
+        <h3>壁に当たっても滑りながら動かしたいとき</h3>
+        <pre><code>var velocity = new Vector3(2, -4, 0);
+var result = SphereSlide3D.Move(world, from, velocity, .5f, 1f, road);
+var nextPosition = result.Position;
+var nextVelocity = result.Velocity;</code></pre>
+        <p>この例は右下へ進み、床に当たった後も右に滑ります。壁も対象にするなら <code>CollisionMask3D.Solid</code> を指定します。自分で接触を選んで1回だけ処理する場合は、上の球の判定が成功した中で <code>SphereSlide3D.Step(from, to - from, 1f, .0005f, null, ball)</code> のように渡します。これは1秒で from から to に進む例です。</p>
+        <h3>複数の面や通過点を調べたいとき</h3>
+        <pre><code>var hits = new RayHit3D[8];
+int count = world.RaycastAll(from, Vector3.Down, 5f, road, hits);
+for (int i = 0; i &lt; System.Math.Min(count, hits.Length); i++)
+    System.Diagnostics.Debug.WriteLine(hits[i].Distance);
+
+var overlaps = new OverlapHit3D[8];
+int touching = world.OverlapSphere(new Vector3(0, .3f, -10), .5f, road, overlaps);
+var gates = new SensorCrossing3D[8];
+int crossed = world.QuerySensors(from, to, gates);</code></pre>
+        <p>上から橋と地面をまとめて探すなら RaycastAll、角でめり込んだ面をすべて探すなら OverlapSphere、センサー面を通り抜けた回数なら QuerySensors です。上の床にはセンサーがないので crossed は0です。繰り返し調べる場合は配列を使い回します。</p>
+        <hr>
+        <p><a href="class_course3d.html">Course3D</a> のメッシュを対象に、路面や壁との静的な衝突を照会します。描画や移動、押し戻しは行いません。<code>course.CreateCollisionWorld()</code> で生成します。ワールド座標・距離はメートル単位です。</p>
+        <h2 id="cylinder">円柱の足場でボールを跳ね返す</h2>
+        <p>サンプル19のように、足場の位置と大きさが分かっている場合は <code>Cylinder3D</code> を単独で使えます。上面の中心、半径、厚さをメートルで渡します。円柱は上面から真下に伸びます。</p>
+        <pre><code>// 初期化時に半径1 m、厚さ50 cmの足場を作ります。
+var platform = new Cylinder3D(Vector3.Zero, 1f, .5f);
+
+// 半径25 cmの球が高さ2 mから1ステップで4 m落ちる例です。
+var start = new Vector3(0, 2, 0);
+var movement = Vector3.Down * 4f;
+if (platform.TrySweepSphere(start, start + movement, .25f,
+    out float fraction, out var normal, out float depth))
+{
+    var center = start + movement * fraction + normal * depth;
+    var bounce = Vector3.Reflect(movement, normal);
+    var end = center + bounce * (1 - fraction);
+}</code></pre>
+        <p>球の中心が高さ0.25 mに来ると上面に触れ、残りの時間は上へ進みます。<code>fraction</code> は接触までに進んだ割合、<code>normal</code> は接触面から外へ向かう方向です。縁に当たると斜めになります。</p>
+        <p>すでに重なっている場合は <code>fraction</code> が0になり、<code>depth</code> が押し出す距離になります。離れる途中なら押し出すだけにします。複数の足場から最初の接触を選ぶ処理は <code>SampleScene19.cs</code> の <code>FindPlatform</code> と <code>StepBalls</code> にあります。</p>
+        <h2>メソッド</h2>
+        <div class="card"><div class="method-sig">bool TryRaycast(Vector3 origin, Vector3 direction, float maxDistance, CollisionMask3D mask, out RayHit3D hit)</div><p><code>origin</code> は始点、<code>direction</code> は単位方向、<code>maxDistance</code> は終点を含む非負の最大距離、<code>mask</code> は対象。最も近い交点があれば true と <code>hit</code> を返します。</p></div>
+        <div class="card"><div class="method-sig">int RaycastAll(Vector3 origin, Vector3 direction, float maxDistance, CollisionMask3D mask, Span&lt;RayHit3D&gt; results)</div><p>レイの引数は上と同じ。<code>results</code> に距離順（同距離は面ID順）で格納し、全ヒット数を返します。立体交差でどの区間を選ぶかは呼び出し側で判断します。</p></div>
+        <div class="card"><div class="method-sig">bool TrySweepSphere(Vector3 from, Vector3 to, float radius, CollisionMask3D mask, out SweepHit3D hit)</div><p><code>from</code> / <code>to</code> は球中心の始点・終点、<code>radius</code> は正の半径、<code>mask</code> は対象。球が面・辺・頂点に最初に接触したら true と <code>hit</code>。移動ゼロは非ヒット、初期のめり込みは OverlapSphere で先に調べます。</p></div>
+        <div class="card"><div class="method-sig">int OverlapSphere(Vector3 center, float radius, CollisionMask3D mask, Span&lt;OverlapHit3D&gt; results)</div><p><code>center</code> は球中心、<code>radius</code> は正の半径、<code>mask</code> は対象。めり込む面を深い順（同値は面ID順）に <code>results</code> に格納し、全件数を返します。接するだけの面は除きます。</p></div>
+        <div class="card"><div class="method-sig">int QuerySensors(Vector3 from, Vector3 to, Span&lt;SensorCrossing3D&gt; results)</div><p><code>from</code> / <code>to</code> は実際に通った線分の始点・終点。始点を除き終点を含む通過を、通過順（同時は面ID順）で <code>results</code> に格納し、全件数を返します。面に沿うだけの移動は除きます。</p></div>
+        <p>失敗した <code>out hit</code> は使用しません。<code>results</code> を受けるメソッドは、領域が空でも全件数を返します。実際に読む件数はその総数と領域の長さの小さい方です。不正な座標・方向・マスクは <code>ArgumentException</code>、不正な最大距離や半径は <code>ArgumentOutOfRangeException</code> です。</p>
+        <h2 id="sphere-slide">球を壁に沿って動かす：SphereSlide3D</h2>
+        <div class="card"><div class="method-sig">static SphereSlideResult3D Move(CollisionWorld3D world, Vector3 position, Vector3 velocity, float radius, float seconds, CollisionMask3D mask, Span&lt;SphereSlideContact3D&gt; contacts = default, int maxIterations = 8, float skin = .0005f)</div>
+        <p>開始時にめり込んでいれば補正し、そこから球を掃引します。接触すると速度の壁に向かう成分を除き、残り時間を使って面に沿って移動します。距離は m、速度は m/s、時間は秒です。半径と <code>skin</code> は正の有限値、時間は非負の有限値、<code>maxIterations</code> は1以上です。<code>skin</code> は接触面との間に残す小さな隙間です。加速、重力、吸着、反発は計算しません。</p>
+        <p>結果は <code>Position</code>、<code>Velocity</code>、<code>RemainingTime</code>、<code>ContactCount</code> と <code>IterationLimitReached</code>。反復上限に達した場合は、残り時間を衝突無視で進めないでください。接触の記録は省略できます。配列を渡した場合に読めるのは <code>ContactCount</code> と配列の長さの小さい方です。各接触には <code>Surface</code>、<code>Normal</code>、<code>ElapsedTime</code>、<code>IsOverlap</code> があります。</p></div>
+        <div class="card"><div class="method-sig">static SphereSlideStep3D Step(Vector3 position, Vector3 velocity, float remainingTime, float skin, OverlapHit3D? overlap, SweepHit3D? hit)</div>
+        <p>独自の照会を挟む場合に、結果1件を使って衝突応答だけを適用します。めり込み補正は時間を消費しません。どちらも null なら残り時間を移動し、両方が同時に指定されるとエラーです。<code>Position</code>、<code>Velocity</code>、<code>RemainingTime</code>、<code>ConsumedTime</code> を返します。</p></div>
+        <div class="card"><div class="method-sig">bool AnyOverlapSphere(Vector3 center, float radius, CollisionMask3D mask)</div>
+        <p>球がいずれかの面にめり込んでいるかだけを調べます。深さや面IDは不要で、接するだけの面は含みません。</p></div>
+        <h2 id="surface-filter">候補の絞り込み</h2>
+        <div class="card"><div class="method-sig">bool TrySweepSphere(Vector3 from, Vector3 to, float radius, CollisionMask3D mask, Predicate&lt;SurfaceContact3D&gt; accept, out SweepHit3D hit)</div><p>条件に合う衝突のうち、移動中に最初に接触した面を返します。たとえば別の区間の面を除いて着地候補を調べられます。</p></div>
+        <div class="card"><div class="method-sig">bool TryRaycast(Vector3 origin, Vector3 direction, float maxDistance, CollisionMask3D mask, Predicate&lt;SurfaceContact3D&gt; accept, out RayHit3D hit)</div><p><code>accept</code> が true を返す候補から、最も近い1面（同距離は面IDの小さい方）を選びます。候補がなければ false です。</p></div>
+        <div class="card"><div class="method-sig">int RaycastAll(Vector3 origin, Vector3 direction, float maxDistance, CollisionMask3D mask, Predicate&lt;SurfaceContact3D&gt; accept, Span&lt;RayHit3D&gt; results)</div><p>レイが当たった面のうち、<code>accept</code> が true を返すものだけを距離順（同距離は面ID順）に格納し、その総数を返します。</p></div>
+        <div class="card"><div class="method-sig">int OverlapSphere(Vector3 center, float radius, CollisionMask3D mask, Predicate&lt;SurfaceContact3D&gt; accept, Span&lt;OverlapHit3D&gt; results)</div><p>球がめり込んでいる面を絞り込み、侵入が深い順（同値は面ID順）に格納し、絞り込んだ後の総数を返します。</p></div>
+        <div class="card"><div class="method-sig">bool TryGetSphereOverlap(Vector3 center, float radius, CollisionMask3D mask, out OverlapHit3D hit)<br>bool TryGetSphereOverlap(Vector3 center, float radius, CollisionMask3D mask, Predicate&lt;SurfaceContact3D&gt; accept, out OverlapHit3D hit)</div><p>侵入が最も深い1面（同値は面IDの小さい方）を返します。バッファは不要です。候補がなければ false です。</p></div>
+        <p>フィルターは件数の集計やバッファへの格納より前に適用します。たとえば <code>results</code> が1件分でも、条件に合わない面が先にバッファを埋めることはありません。<code>accept</code> の呼び出し順には依存しないでください。<code>null</code> ではなく、フィルターなしのオーバーロードを使ってください。</p>
+        <p>たとえば上下に重なる立体交差では、前フレームの走行区間と接続先の <code>SegmentId</code> を許可し、無関係な上下の区間を除外できます。どの区間を許可するか、吸着するか、ジャンプするか、衝突後にどう押し戻すかは、車両やゲーム側で決めます。区間の絞り込みは路面追跡用で、全ての障害物との衝突回避を代替するものではありません。</p>
+        <h2>フィルターと結果型</h2>
+        <table><thead><tr><th>型</th><th>公開メンバー</th></tr></thead><tbody>
+        <tr><td>CollisionMask3D</td><td><code>None</code>（対象なし）、<code>Road</code>（路面）、<code>Wall</code>（壁）、<code>Solid</code>（路面と壁）。センサーは専用メソッドで照会します。</td></tr>
+        <tr><td>SurfaceContact3D</td><td><code>int FaceId</code>（面の0始まり添字）、<code>string SegmentId</code>、<code>string MaterialId</code>、<code>CollisionMask3D Layer</code>、<code>Vector3 Point</code>（面上の接触点）、<code>Vector3 GeometricNormal</code>（頂点順で決まる表向き）、<code>Vector3 SurfaceNormal</code>（同じ側の連続した路面で補間した単位法線。壁は面法線）。</td></tr>
+        <tr><td>RayHit3D</td><td><code>SurfaceContact3D Surface</code>、<code>float Distance</code>（始点からの距離）。</td></tr>
+        <tr><td>SweepHit3D</td><td><code>SurfaceContact3D Surface</code>、<code>float Fraction</code>（接触時点の移動割合 0～1）、<code>float Distance</code>（球中心の移動距離）、<code>Vector3 Center</code>（接触時の球中心）、<code>Vector3 Normal</code>（接触点から球中心への単位法線。衝突応答に使う）。</td></tr>
+        <tr><td>OverlapHit3D</td><td><code>SurfaceContact3D Surface</code>、<code>Vector3 Normal</code>（押し戻し方向）、<code>float Depth</code>（面単独の侵入深度）。複数面では補正後に再照会します。</td></tr>
+        <tr><td>SensorCrossing3D</td><td><code>int FaceId</code>、<code>string SegmentId</code>、<code>Vector3 Point</code>（通過点）、<code>float Fraction</code>（通過割合）、<code>bool IsForward</code>（面の法線に沿って通過したか）。</td></tr>
+        </tbody></table>
+        <h2>例：路面までの距離を調べる</h2>
+        <pre><code>CollisionWorld3D world = course.CreateCollisionWorld();
+        var origin = new Vector3(1, 5, -1);
+        if (world.TryRaycast(origin, Vector3.Down, 10f, CollisionMask3D.Road, out var hit))
+        {
+            float meters = hit.Distance;
+            Vector3 roadUp = hit.Surface.SurfaceNormal;
+        }</code></pre>
+    </div>
+</body>
+</html>
