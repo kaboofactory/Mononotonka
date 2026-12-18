@@ -27,6 +27,7 @@ namespace Mononotonka
                 throw new InvalidOperationException("Ton.Gra は Ton.G3D.Begin の using を閉じた後に使用してください。");
         }
         private SpriteFont _defaultFont;
+        private string _defaultFontId = "default";
         private Dictionary<string, bool> _targetUseAA = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         private TonBlendState _currentBlendState;
 
@@ -1606,8 +1607,8 @@ namespace Mononotonka
                     Ton.Log.Info(CreateMemoryLogMessage("Loaded Font", name, size));
                 }
                 
-                // "default"という名前で登録された場合、またはまだデフォルトフォントがない場合、これをデフォルトとする
-                if (name == "default" || _defaultFont == null)
+                // 現在のデフォルトフォントIDと一致する場合、またはまだデフォルトフォントがない場合、これをデフォルトとする
+                if (string.Equals(name, _defaultFontId, StringComparison.OrdinalIgnoreCase) || _defaultFont == null)
                 {
                     _defaultFont = font;
                 }
@@ -1619,18 +1620,93 @@ namespace Mononotonka
         }
 
         /// <summary>
+        /// デフォルトフォント（fontId省略時または"default"指定時に使われるフォント）を切り替えます。
+        /// 初期化前に呼ばれた場合はフォントIDを予約し、初期化後のロード時に反映します。
+        /// 未ロードの場合は "font/{fontId}" からの自動ロードを試み、失敗時は "default" へフォールバックします。
+        /// </summary>
+        /// <param name="fontId">切り替え先のフォントID（例: "default", "default_tc", "default_sc"）</param>
+        /// <returns>指定したフォントへ切り替え（または予約）できた場合は true、フォールバックまたは失敗時は false</returns>
+        public bool SetDefaultFont(string fontId)
+        {
+            string targetId = string.IsNullOrWhiteSpace(fontId) ? "default" : fontId.Trim();
+
+            // 初期化前に呼ばれた場合は、読み込み予約としてIDのみ保持する
+            if (_game == null && !_fonts.ContainsKey(targetId))
+            {
+                _defaultFontId = targetId;
+                return true;
+            }
+
+            // 未ロードの場合は Content からオンデマンドロードを試みる
+            if (!_fonts.ContainsKey(targetId) && _game != null)
+            {
+                LoadFont($"font/{targetId}", targetId);
+            }
+
+            if (_fonts.TryGetValue(targetId, out var targetFont))
+            {
+                _defaultFont = targetFont;
+                _defaultFontId = targetId;
+                return true;
+            }
+
+            // 指定フォントが利用できない場合は "default" へフォールバックする
+            Ton.Log.Warning($"SetDefaultFont: Font '{targetId}' could not be loaded. Falling back to 'default'.");
+            if (!string.Equals(targetId, "default", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!_fonts.ContainsKey("default") && _game != null)
+                {
+                    LoadFont("font/default", "default");
+                }
+                if (_fonts.TryGetValue("default", out var fallbackFont))
+                {
+                    _defaultFont = fallbackFont;
+                    _defaultFontId = "default";
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// デフォルトフォントが未ロードの場合、現在予約されている _defaultFontId（失敗時は "default"）を読み込みます。
+        /// </summary>
+        private void EnsureDefaultFontLoaded()
+        {
+            if (_defaultFont != null || _game == null) return;
+            SetDefaultFont(_defaultFontId);
+        }
+
+        /// <summary>
+        /// 現在設定されているデフォルトフォントIDを取得します。
+        /// </summary>
+        /// <returns>現在のデフォルトフォントID</returns>
+        public string GetDefaultFontId()
+        {
+            return _defaultFontId;
+        }
+
+        /// <summary>
+        /// 指定したフォントIDに対応するSpriteFontを解決します。
+        /// null・空文字・"default"（大文字小文字無視）の場合は現在のデフォルトフォントを返します。
+        /// </summary>
+        private SpriteFont ResolveFont(string fontId)
+        {
+            if (string.IsNullOrEmpty(fontId) || string.Equals(fontId, "default", StringComparison.OrdinalIgnoreCase))
+            {
+                return _defaultFont;
+            }
+            return _fonts.TryGetValue(fontId, out var font) ? font : _defaultFont;
+        }
+
+        /// <summary>
         /// 指定したフォントで文字列のサイズを計測します。
         /// </summary>
         /// <param name="text">計測する文字列</param>
-        /// <param name="fontId">フォントID（nullの場合はデフォルトフォント）</param>
+        /// <param name="fontId">フォントID（nullまたは"default"の場合は現在のデフォルトフォント）</param>
         /// <returns>文字列のサイズ(Vector2)</returns>
         public Vector2 MeasureString(string text, string fontId = null)
         {
-            SpriteFont font = _defaultFont;
-            if (!string.IsNullOrEmpty(fontId) && _fonts.ContainsKey(fontId))
-            {
-                font = _fonts[fontId];
-            }
+            SpriteFont font = ResolveFont(fontId);
 
             if (font == null || string.IsNullOrEmpty(text))
             {
@@ -1660,18 +1736,9 @@ namespace Mononotonka
         public void DrawText(string text, int x, int y, Color? color = null, float scale = 1.0f, string fontId = null)
         {
             // デフォルトフォントがロードされていない場合の安全策（本来はLoadFontでロードすべき）
-            if (_defaultFont == null && !_fonts.ContainsKey("default"))
-            {
-                // 旧仕様の自動ロード（互換性のため残すが、ログ警告を出す）
-                // Ton.Log.Warning("Default font not loaded via LoadFont. Attempting auto-load.");
-                LoadFont("font/default", "default");
-            }
+            EnsureDefaultFontLoaded();
 
-            SpriteFont font = _defaultFont;
-            if (!string.IsNullOrEmpty(fontId) && _fonts.ContainsKey(fontId))
-            {
-                font = _fonts[fontId];
-            }
+            SpriteFont font = ResolveFont(fontId);
             
             Color drawColor = color ?? Color.White;
 
@@ -1735,16 +1802,9 @@ namespace Mononotonka
         public void DrawTextEx(string text, float x, float y, Color? color = null, float scale = 1.0f, float rotation = 0f, string fontId = null)
         {
             // デフォルトフォントがロードされていない場合の安全策
-            if (_defaultFont == null && !_fonts.ContainsKey("default"))
-            {
-                LoadFont("font/default", "default");
-            }
+            EnsureDefaultFontLoaded();
 
-            SpriteFont font = _defaultFont;
-            if (!string.IsNullOrEmpty(fontId) && _fonts.ContainsKey(fontId))
-            {
-                font = _fonts[fontId];
-            }
+            SpriteFont font = ResolveFont(fontId);
             
             Color drawColor = color ?? Color.White;
 

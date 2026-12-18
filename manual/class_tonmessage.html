@@ -246,7 +246,7 @@ if (Ton.Input.IsJustPressed("A"))
                 <li><code>IsWaitingForInput()</code> はプレイヤーの入力で進めるページ待ちに <code>true</code>（自動送り待ちと入力無効時を除く）。入力待ちアイコンもこのときだけ点滅します。</li>
                 <li><code>SetNoWait(true)</code> は文字送りの間隔をなくし、文字をすぐ表示します。<code>[wait]</code>、<code>[next]</code>、イベントなどスクリプトの制御は残ります。通常の文字送りへ戻すには <code>SetNoWait(false)</code>。</li>
             </ul>
-            <p>翻訳文は選ばれたフォントで幅を計測して折り返します。<code>Show</code> の前に <code>SetTextLocale("zh-Hant")</code> などで言語を指定してください。訳文に明示的な改行が必要なら <code>\n</code>、全言語で有効な <code>[br]</code>、または <code>[br:zh-Hans]</code>・<code>[br:zh-Hant]</code>・<code>[br:ja]</code>・<code>[br:default]</code> を使えます。</p>
+            <p>翻訳文は選ばれたフォントで幅を計測して折り返します。<code>Show</code> の前に <code>SetTextLocale("zh-Hant")</code>（または <code>"tc"</code> / <code>"sc"</code> などの短縮表記）で言語を指定してください。デフォルトフォントの切り替えも含めて一括で行う場合は <a href="class_ton.html"><code>Ton.SetLanguage</code></a> を使えます。訳文に明示的な改行が必要なら <code>\n</code>、全言語で有効な <code>[br]</code>、または <code>[br:zh-Hans]</code>・<code>[br:zh-Hant]</code>・<code>[br:ja]</code>・<code>[br:default]</code> を使えます。</p>
         </div>
     </div>
 </body>

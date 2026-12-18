@@ -103,6 +103,34 @@
             <div class="method-sig">void Terminate()</div>
             <p>ライブラリ終了時の処理を行います。</p>
         </div>
+        <div class="card">
+            <div class="method-sig">static void SetLanguage(string locale)</div>
+            <p>Mononotonka全体の表示言語を切り替えます。<br>
+                <code>Ton.Gra.SetDefaultFont</code> によるデフォルトフォント切替と <code>Ton.Msg.SetTextLocale</code> による改行ロケール切替を連動して行います。</p>
+            <ul>
+                <li><code>locale</code>: 言語・ロケール文字列
+                    <ul>
+                        <li>日本語（<code>"ja"</code>, <code>"ja-JP"</code>, <code>"jp"</code>）→ ロケール <code>"ja"</code> / フォントID <code>"default"</code></li>
+                        <li>台湾語・繁体字（<code>"zh-Hant"</code>, <code>"zh-TW"</code>, <code>"zh-HK"</code>, <code>"zh-MO"</code>, <code>"tc"</code>）→ ロケール <code>"zh-hant"</code> / フォントID <code>"default_tc"</code></li>
+                        <li>中国語・簡体字（<code>"zh-Hans"</code>, <code>"zh-CN"</code>, <code>"zh-SG"</code>, <code>"sc"</code>）→ ロケール <code>"zh-hans"</code> / フォントID <code>"default_sc"</code></li>
+                        <li>その他（<code>"en"</code>, <code>"en-US"</code>, <code>"fr"</code> など漢字圏以外）→ 小文字化・<code>_</code> を <code>-</code> に統一してそのまま保持（例: <code>"en-us"</code>） / フォントID <code>"default"</code></li>
+                        <li>未指定（<code>null</code>・空文字・<code>"default"</code>）→ ロケール <code>"default"</code> / フォントID <code>"default"</code></li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+        <div class="card">
+            <div class="method-sig">static string GetLanguage()</div>
+            <p>現在設定されている小文字正規化済みの表示言語（<code>"ja"</code>, <code>"zh-hans"</code>, <code>"zh-hant"</code>, <code>"en-us"</code>, <code>"default"</code> など）を取得します。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">static string NormalizeLanguage(string locale)</div>
+            <p>ロケール文字列を小文字へ正規化します。日本語・簡体字・繁体字の表記揺れを <code>"ja"</code>・<code>"zh-hans"</code>・<code>"zh-hant"</code> に統一し、漢字圏以外のロケールは小文字化・アンダースコアをハイフンに統一してそのまま返します。未指定時は <code>"default"</code> を返します。</p>
+        </div>
+        <div class="card">
+            <div class="method-sig">static string GetDefaultFontIdForLanguage(string locale)</div>
+            <p>指定したロケールに対応するデフォルトフォントID（<code>"default"</code>, <code>"default_tc"</code>, <code>"default_sc"</code>）を返します。</p>
+        </div>
 
         <h2>Sample Code</h2>
         <pre><code>// In Game1.cs

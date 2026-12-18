@@ -39,6 +39,8 @@
     <TonLocalizationDirectory Condition="'$(TonLocalizationDirectory)' == ''">$(MSBuildProjectDirectory)/assets/data/localization</TonLocalizationDirectory>
     <TonBaseCharacterJson Condition="'$(TonBaseCharacterJson)' == ''">$(MSBuildProjectDirectory)/font/base-characters.json</TonBaseCharacterJson>
     <TonDefaultFontTemplate Condition="'$(TonDefaultFontTemplate)' == ''">$(MSBuildProjectDirectory)/font/default.spritefont.template</TonDefaultFontTemplate>
+    <TonDefaultTcFontTemplate Condition="'$(TonDefaultTcFontTemplate)' == ''">$(MSBuildProjectDirectory)/font/default_tc.spritefont.template</TonDefaultTcFontTemplate>
+    <TonDefaultScFontTemplate Condition="'$(TonDefaultScFontTemplate)' == ''">$(MSBuildProjectDirectory)/font/default_sc.spritefont.template</TonDefaultScFontTemplate>
     <DisableFastUpToDateCheck Condition="Exists('$(TonLocalizationDirectory)') or Exists('$(TonBaseCharacterJson)')">true</DisableFastUpToDateCheck>
   </PropertyGroup>
 
@@ -50,6 +52,8 @@
   <Target Name="GenerateTonLocalizationSpriteFont"
           BeforeTargets="RunContentBuilder"
           Condition="'$(DesignTimeBuild)' != 'true' and (Exists('$(TonLocalizationDirectory)') or Exists('$(TonBaseCharacterJson)'))">
-    <Exec StdOutEncoding="utf-8" StdErrEncoding="utf-8" Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/tools/FontSpriteFontGenerator/FontSpriteFontGenerator.csproj&quot; --configuration &quot;$(Configuration)&quot; --no-launch-profile -- &quot;$(TonLocalizationDirectory)&quot; &quot;$(MSBuildProjectDirectory)/font/default.spritefont&quot; &quot;$(TonLocalizationFontName)&quot; &quot;$(TonBaseCharacterJson)&quot; &quot;$(TonDefaultFontTemplate)&quot;" />
+    <Exec Condition="Exists('$(TonDefaultFontTemplate)')" StdOutEncoding="utf-8" StdErrEncoding="utf-8" Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/tools/FontSpriteFontGenerator/FontSpriteFontGenerator.csproj&quot; --configuration &quot;$(Configuration)&quot; --no-launch-profile -- &quot;$(TonLocalizationDirectory)&quot; &quot;$(MSBuildProjectDirectory)/font/default.spritefont&quot; &quot;$(TonLocalizationFontName)&quot; &quot;$(TonBaseCharacterJson)&quot; &quot;$(TonDefaultFontTemplate)&quot;" />
+    <Exec Condition="Exists('$(TonDefaultTcFontTemplate)')" StdOutEncoding="utf-8" StdErrEncoding="utf-8" Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/tools/FontSpriteFontGenerator/FontSpriteFontGenerator.csproj&quot; --configuration &quot;$(Configuration)&quot; --no-launch-profile -- &quot;$(TonLocalizationDirectory)&quot; &quot;$(MSBuildProjectDirectory)/font/default_tc.spritefont&quot; &quot;$(TonLocalizationTcFontName)&quot; &quot;$(TonBaseCharacterJson)&quot; &quot;$(TonDefaultTcFontTemplate)&quot;" />
+    <Exec Condition="Exists('$(TonDefaultScFontTemplate)')" StdOutEncoding="utf-8" StdErrEncoding="utf-8" Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/tools/FontSpriteFontGenerator/FontSpriteFontGenerator.csproj&quot; --configuration &quot;$(Configuration)&quot; --no-launch-profile -- &quot;$(TonLocalizationDirectory)&quot; &quot;$(MSBuildProjectDirectory)/font/default_sc.spritefont&quot; &quot;$(TonLocalizationScFontName)&quot; &quot;$(TonBaseCharacterJson)&quot; &quot;$(TonDefaultScFontTemplate)&quot;" />
   </Target>
 </Project>

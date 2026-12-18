@@ -301,6 +301,19 @@
             </ul>
         </div>
         <div class="card">
+            <div class="method-sig">bool SetDefaultFont(string fontId)</div>
+            <p>デフォルトフォント（<code>fontId</code> 省略時に使われるフォント）を切り替えます。<br>
+                未ロードの場合は <code>font/{fontId}</code> からの自動ロードを試み、失敗時は <code>"default"</code> へフォールバックします。</p>
+            <ul>
+                <li><code>fontId</code>: 切り替え先のフォントID（例: <code>"default"</code>, <code>"default_tc"</code>, <code>"default_sc"</code>）</li>
+                <li><strong>戻り値</strong>: 指定したフォントへ切り替えられた場合は <code>true</code>、フォールバックまたは失敗時は <code>false</code></li>
+            </ul>
+        </div>
+        <div class="card">
+            <div class="method-sig">string GetDefaultFontId()</div>
+            <p>現在設定されているデフォルトフォントIDを取得します。</p>
+        </div>
+        <div class="card">
             <div class="method-sig">void FillRect(int x, int y, int w, int h, Color color)</div>
             <p>塗りつぶされた矩形を描画します。</p>
             <ul>

@@ -1,15 +1,12 @@
-ここにある*.spritefontは、
-以下のフォントをこのフォルダに配置した前提になっています。(全てゲーム利用可能です)
-手持ちのフォントを利用したい場合は、*.spritefontを改変してください。
+このフォルダには、Mononotonka で使用するフォントファイルおよび .spritefont / テンプレートを配置します。
 
-<フォントリスト:順不同>
-07やさしさゴシック
-851手書き雑フォント
-Rounded M plus 1c Medium
-はなぞめフォント
-たぬき油性マジック
-トガリテ
+フォントの設定方法、言語別デフォルトフォント（default / default_tc / default_sc）の自動生成、
+および追加フォントの使い分けについては、マニュアルを参照してください。
 
-<注意点>
-日本語ファイル名(*.TTF等)のフォントは正しく処理できないことがあります。
-フォントファイル名をリネームしてそれを<FontName>に指定するとうまくいく場合があります。
+- マニュアル: manual/getting_started.html（「基本文字セットと翻訳JSONからデフォルトフォントを生成する」「複数のフォントを使い分ける」）
+- 言語切替 API: manual/class_ton.html（Ton.SetLanguage）
+
+<言語別デフォルトテンプレート（既定の指定書体）>
+- default.spritefont.template    : 07YasashisaGothic.ttf（日本語・漢字圏以外）
+- default_tc.spritefont.template : Sarasa Ui TC（台湾語・繁体字）
+- default_sc.spritefont.template : Sarasa Ui SC（中国語・簡体字）

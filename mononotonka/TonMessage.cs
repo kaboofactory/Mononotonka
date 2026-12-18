@@ -253,12 +253,11 @@ namespace Mononotonka
 
         private static string NormalizeLocale(string locale)
         {
-            string key = (locale ?? "").Trim().Replace('_', '-').ToLowerInvariant();
-            return key switch
+            return Ton.NormalizeLanguage(locale) switch
             {
-                "ja" or "ja-jp" => "ja",
-                "zh-hans" or "zh-cn" or "zh-sg" => "zh-Hans",
-                "zh-hant" or "zh-tw" or "zh-hk" or "zh-mo" => "zh-Hant",
+                "ja" => "ja",
+                "zh-hans" => "zh-Hans",
+                "zh-hant" => "zh-Hant",
                 _ => "default"
             };
         }

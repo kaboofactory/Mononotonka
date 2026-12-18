@@ -20,40 +20,19 @@
 /processorParam:TextureFormat=Compressed
 /build:../font/default.spritefont;font/default.spritefont
 
-#begin ../font/hanazome.spritefont
+#begin ../font/default_tc.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:../font/hanazome.spritefont;font/hanazome.spritefont
+/build:../font/default_tc.spritefont;font/default_tc.spritefont
 
-#begin ../font/rounded.spritefont
+#begin ../font/default_sc.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
-/build:../font/rounded.spritefont;font/rounded.spritefont
-
-#begin ../font/tanuki.spritefont
-/importer:FontDescriptionImporter
-/processor:FontDescriptionProcessor
-/processorParam:PremultiplyAlpha=True
-/processorParam:TextureFormat=Compressed
-/build:../font/tanuki.spritefont;font/tanuki.spritefont
-
-#begin ../font/tegaki.spritefont
-/importer:FontDescriptionImporter
-/processor:FontDescriptionProcessor
-/processorParam:PremultiplyAlpha=True
-/processorParam:TextureFormat=Compressed
-/build:../font/tegaki.spritefont;font/tegaki.spritefont
-
-#begin ../font/togarite.spritefont
-/importer:FontDescriptionImporter
-/processor:FontDescriptionProcessor
-/processorParam:PremultiplyAlpha=True
-/processorParam:TextureFormat=Compressed
-/build:../font/togarite.spritefont;font/togarite.spritefont
+/build:../font/default_sc.spritefont;font/default_sc.spritefont
 
 #begin ../sample_assets/image/9-patch-dark.png
 /importer:TextureImporter

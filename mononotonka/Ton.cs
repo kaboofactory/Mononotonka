@@ -16,6 +16,72 @@ namespace Mononotonka
         /// </summary>
         public static Ton Instance => _instance ??= new Ton();
 
+        private string _language = "default";
+
+        /// <summary>
+        /// ロケール文字列を小文字へ正規化します。
+        /// 日本語は "ja"、簡体字中国語は "zh-hans"、繁体字台湾語は "zh-hant" に統一します。
+        /// 漢字圏以外のロケール（例: "en", "en-us", "fr"）はアンダースコアをハイフンに統一し、小文字でそのまま保持します。
+        /// 未指定（null/空文字）の場合は "default" を返します。
+        /// </summary>
+        /// <param name="locale">言語・ロケール文字列（例: "ja", "zh-TW", "tc", "zh-CN", "sc", "en-US"）</param>
+        /// <returns>小文字に正規化されたロケール文字列</returns>
+        public static string NormalizeLanguage(string locale)
+        {
+            string key = (locale ?? "").Trim().Replace('_', '-').ToLowerInvariant();
+            if (key.Length == 0)
+            {
+                return "default";
+            }
+
+            return key switch
+            {
+                "ja" or "ja-jp" or "jp" => "ja",
+                "zh-hans" or "zh-cn" or "zh-sg" or "sc" => "zh-hans",
+                "zh-hant" or "zh-tw" or "zh-hk" or "zh-mo" or "tc" => "zh-hant",
+                "default" => "default",
+                _ => key
+            };
+        }
+
+        /// <summary>
+        /// 指定ロケールに対応するデフォルトフォントIDを取得します。
+        /// 漢字圏（繁体字/簡体字）以外は "default" を返します。
+        /// </summary>
+        /// <param name="locale">言語・ロケール文字列</param>
+        /// <returns>対応するフォントID（"default", "default_tc", "default_sc"）</returns>
+        public static string GetDefaultFontIdForLanguage(string locale)
+        {
+            return NormalizeLanguage(locale) switch
+            {
+                "zh-hant" => "default_tc",
+                "zh-hans" => "default_sc",
+                _ => "default"
+            };
+        }
+
+        /// <summary>
+        /// Mononotonka全体の表示言語を切り替えます。
+        /// デフォルトフォント（default / default_tc / default_sc）とメッセージの改行ロケールを連動して更新します。
+        /// </summary>
+        /// <param name="locale">言語・ロケール文字列（例: "ja", "zh-TW", "tc", "zh-CN", "sc", "en"）</param>
+        public static void SetLanguage(string locale)
+        {
+            string normalized = NormalizeLanguage(locale);
+            Instance._language = normalized;
+            Instance.gra.SetDefaultFont(GetDefaultFontIdForLanguage(normalized));
+            Instance.msg.SetTextLocale(normalized);
+        }
+
+        /// <summary>
+        /// 現在設定されている小文字正規化済みの表示言語を取得します。
+        /// </summary>
+        /// <returns>現在の言語（例: "ja", "zh-hans", "zh-hant", "en-us", "default"）</returns>
+        public static string GetLanguage()
+        {
+            return Instance._language;
+        }
+
         // Static Shortcuts
         public static TonLog Log => Instance.log;
         public static TonGame Game => Instance.game;
